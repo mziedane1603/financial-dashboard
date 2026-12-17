@@ -1,0 +1,94 @@
+rules_version = '2';
+// النظام المالي v15 — مشروع financial-dashboard-7621e
+// الدخول بـ Firebase Authentication. كل مستخدم له مستند users/{uid} فيه role وstatus وpermissions.
+// ترتيب النشر: 1) فعّل Email/Password في Authentication  2) انشر index.html  3) انشر القواعد دي  4) افتح التطبيق وأنشئ المدير الأول.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uref() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function profile() { return get(uref()).data; }
+    function isActive() { return signedIn() && exists(uref()) && profile().get('status', 'active') == 'active'; }
+    function isAdmin() { return isActive() && profile().get('role', '') == 'admin'; }
+    // صلاحية معيّنة (الأدمن عنده كل الصلاحيات)
+    function can(p) { return isAdmin() || (isActive() && profile().get('permissions', {}).get(p, false) == true); }
+    function me() { return profile().username; }
+
+    // أول مدير: مرة واحدة بس — لو meta/bootstrap مش موجود، والمستخدم بيكتبه مع مستنده في نفس الـ batch
+    function firstAdmin() {
+      let bs = /databases/$(database)/documents/meta/bootstrap;
+      return signedIn() && !exists(bs) && existsAfter(bs) && getAfter(bs).data.uid == request.auth.uid;
+    }
+
+    match /meta/bootstrap {
+      allow get: if true;       // شاشة الدخول بتعرف منها لو النظام لسه جديد
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['uid', 'at']);
+      allow update, delete: if false;
+    }
+
+    // المستخدمون: أي مستخدم فعّال يشوف الأسماء (للمهام والدردشة)، والإدارة بصلاحية manageUsers (مدير النظام للأدمن فقط)
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isActive());
+      allow list: if isActive();
+      allow create: if (firstAdmin() && request.auth.uid == uid && request.resource.data.role == 'admin')
+                    || isAdmin()
+                    || (can('manageUsers') && request.resource.data.role != 'admin');
+      allow update: if isAdmin()
+                    || (can('manageUsers') && resource.data.role != 'admin' && request.resource.data.role != 'admin');
+      allow delete: if isAdmin()
+                    || (can('manageUsers') && resource.data.role != 'admin');
+    }
+
+    // اسم المستخدم (هاش) -> الإيميل الداخلي. القراءة بالـ get بس (من غير دخول) عشان شاشة الدخول
+    match /usernames/{h} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if (firstAdmin() && request.resource.data.uid == request.auth.uid) || can('manageUsers');
+      allow update, delete: if can('manageUsers');
+    }
+
+    // المهام
+    match /tasks/{id} {
+      allow read: if isActive();
+      allow create: if can('assignTasks') && request.resource.data.createdBy == me();
+      allow update: if can('assignTasks')
+                    || (resource.data.assignee == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if can('deleteTask');
+    }
+
+    // الخطة المالية: بصلاحية العرض / التعديل
+    match /plans/{d} {
+      allow read: if can('viewFinancial');
+      allow write: if can('editFinancial');
+    }
+
+    // إعدادات الوظائف والمهام الشهرية
+    match /config/{d} {
+      allow read: if isActive();
+      allow write: if can('manageUsers');
+    }
+
+    // سجل الإنجاز اليومي (مستند لكل شهر، حقل لكل موظف): الموظف يكتب حقله بس، والإدارة تكتب أي حقل
+    match /tracker/{ym} {
+      allow read: if isActive();
+      allow create: if can('manageUsers') || (isActive() && request.resource.data.keys().hasOnly([me()]));
+      allow update: if can('manageUsers') || (isActive() && request.resource.data.diff(resource.data).affectedKeys().hasOnly([me()]));
+      allow delete: if false;
+    }
+
+    // الدردشة: الغرفة اسمها "userA__userB" — بس الطرفين يقروا ويكتبوا
+    function inRoom(room) { return isActive() && me() in room.split('__'); }
+    match /chat/{room} {
+      allow read: if inRoom(room);
+      allow write: if inRoom(room) && request.resource.data.get('lastFrom', me()) == me();
+      match /msgs/{m} {
+        allow read: if inRoom(room);
+        allow create: if inRoom(room) && request.resource.data.from == me()
+                      && request.resource.data.text is string && request.resource.data.text.size() <= 2000;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -3,9 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام الإدارة المالية v14</title>
+<title>نظام الإدارة المالية v15</title>
+<meta name="theme-color" content="#0B5E48">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الإدارة المالية">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@600;700;900&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <style>
@@ -15,7 +23,8 @@ body { font-family: 'Tajawal', sans-serif; direction: rtl; background: #f0f4ff; 
 /* ═══ AUTH ═══ */
 .auth-bg { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(135deg, #f0f4ff, #e8f5ee); }
 .auth-box { background: #fff; border-radius: 20px; padding: 32px 28px; width: 100%; max-width: 380px; box-shadow: 0 8px 40px rgba(11,94,72,.12); }
-.auth-logo { width: 56px; height: 56px; background: linear-gradient(135deg, #0B5E48, #1D9E75); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; font-size: 26px; }
+.auth-logo { width: 72px; height: 72px; margin: 0 auto 14px; filter: drop-shadow(0 6px 14px rgba(11,94,72,.25)); }
+.auth-logo svg, .tb-logo svg { width: 100%; height: 100%; display: block; }
 .auth-title { font-size: 20px; font-weight: 900; color: #0B5E48; text-align: center; font-family: 'Cairo', sans-serif; margin-bottom: 4px; }
 .auth-sub { font-size: 12px; color: #64748b; text-align: center; margin-bottom: 24px; }
 .field { margin-bottom: 14px; }
@@ -37,7 +46,7 @@ body { font-family: 'Tajawal', sans-serif; direction: rtl; background: #f0f4ff; 
 /* ═══ TOPBAR ═══ */
 .topbar { background: linear-gradient(135deg, #0B5E48, #1D9E75); height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
 .tb-left { display: flex; align-items: center; gap: 10px; }
-.tb-logo { width: 30px; height: 30px; background: rgba(255,255,255,.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.tb-logo { width: 32px; height: 32px; border-radius: 8px; overflow: hidden; }
 .tb-brand b { font-size: 14px; font-weight: 900; color: #fff; font-family: 'Cairo', sans-serif; display: block; }
 .tb-brand span { font-size: 10px; color: rgba(255,255,255,.7); }
 .tb-right { display: flex; align-items: center; gap: 8px; }
@@ -262,14 +271,43 @@ tbody td { padding: 10px 12px; font-size: 13px; vertical-align: middle; }
   .fg.fg2 { grid-template-columns: 1fr 1fr; }
 }
 @media(max-width: 400px) { .krow { grid-template-columns: 1fr; } }
+
+/* ═══ جدول الإنجاز اليومي ═══ */
+.dgw { overflow: auto; max-height: calc(100vh - 340px); min-height: 160px; border: 1.5px solid #dde5f7; border-radius: 12px; background: #fff; }
+.dg { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 12px; }
+.dg th, .dg td { border-bottom: 1px solid #eef2f8; border-left: 1px solid #f1f5f9; padding: 0; text-align: center; height: 34px; }
+.dg thead th { position: sticky; top: 0; background: #f8faff; z-index: 3; font-size: 11px; color: #64748b; font-weight: 700; min-width: 30px; }
+.dg thead th.fri, .dg td.fri { color: #E24B4A; }
+.dg thead th.today { background: #e8f5ee; color: #0B5E48; }
+.dg .c-task { position: sticky; right: 0; width: 190px; min-width: 190px; max-width: 190px; text-align: right; padding: 0 10px; background: #fff; z-index: 2; font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg .c-tot { position: sticky; right: 190px; width: 84px; min-width: 84px; background: #f0fdf4; z-index: 2; font-weight: 800; color: #0B5E48; font-size: 14px; }
+.dg .c-tot small { font-size: 10px; color: #94a3b8; font-weight: 600; margin-right: 2px; }
+.dg .c-x { min-width: 62px; padding: 0 6px; background: #fff; }
+.dg thead th.c-task, .dg thead th.c-tot { z-index: 4; background: #f0f4ff; }
+.dg .dd { width: 30px; min-width: 30px; cursor: pointer; user-select: none; -webkit-user-select: none; font-weight: 800; }
+.dg td.dd:not(.off):not(.on):hover { background: #e8f5ee; }
+.dg .dd.on { background: #1D9E75; color: #fff; }
+.dg .dd.off { cursor: default; background: #f8fafc; }
+.dg .dd.on.off { background: #1D9E75; opacity: .75; }
+.dg .dd.fri:not(.on) { background: #fff5f5; }
+.dg .dd.today:not(.on) { box-shadow: inset 0 0 0 2px #86efac; }
+.dg tr.ft td { background: #f0fdf4; font-weight: 800; color: #0B5E48; position: sticky; bottom: 0; z-index: 1; border-top: 2px solid #1D9E75; }
+.dg tr.ft td.c-task, .dg tr.ft td.c-tot { z-index: 2; }
+@media print {
+  .sidebar, .topbar, .sbar, #bav, #more-menu, .noprint, #fw { display: none !important; }
+  .layout { display: block; height: auto; } .main { overflow: visible; padding: 0; }
+  .dgw { max-height: none; overflow: visible; } .dg { font-size: 9px; } .dg .c-task, .dg .c-tot, .dg thead th { position: static; }
+  @page { size: A4 landscape; margin: 8mm; }
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 512 512"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B5E48"/><stop offset="1" stop-color="#1D9E75"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lg)"/><rect x="120" y="300" width="64" height="100" rx="14" fill="#fff" fill-opacity=".95"/><rect x="224" y="250" width="64" height="150" rx="14" fill="#fff" fill-opacity=".95"/><rect x="328" y="190" width="64" height="210" rx="14" fill="#fff"/><polyline points="112,240 196,184 268,212 376,118" fill="none" stroke="#A7F0D2" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><polygon points="352,100 410,92 400,150" fill="#A7F0D2"/></symbol></svg>
 <!-- ═══ AUTH ═══ -->
 <div id="auth">
   <div class="auth-bg">
     <div class="auth-box">
-      <div class="auth-logo">💊</div>
+      <div class="auth-logo"><svg viewBox="0 0 512 512"><use href="#logo"/></svg></div>
       <div class="auth-title">نظام الإدارة المالية</div>
       <div class="auth-sub">شركة توزيع الأدوية</div>
 
@@ -287,6 +325,16 @@ tbody td { padding: 10px 12px; font-size: 13px; vertical-align: middle; }
         <div class="msg" id="login-msg"></div>
         <div style="text-align:center;margin-top:14px;font-size:12px;color:#94a3b8">نسيت كلمة المرور؟ تواصل مع مسؤول النظام لإعادة ضبطها.</div>
       </div>
+
+      <!-- أول تشغيل: إنشاء المدير -->
+      <div id="setup-view" style="display:none">
+        <div class="warn-box" style="font-size:12px">أول تشغيل للنظام: أنشئ حساب مدير النظام. الخطوة دي بتتم مرة واحدة بس.</div>
+        <div class="field"><label>اسم المستخدم (إنجليزي)</label><input id="su-u" type="text" placeholder="admin" autocomplete="off" autocapitalize="none" spellcheck="false"/></div>
+        <div class="field"><label>الاسم الكامل</label><input id="su-n" type="text" placeholder="اسمك"/></div>
+        <div class="field"><label>كلمة المرور (8 أحرف على الأقل)</label><input id="su-p" type="password" placeholder="••••••••" autocomplete="new-password"/></div>
+        <button class="btn-green" id="su-btn" onclick="doSetup()">إنشاء حساب المدير</button>
+        <div class="msg" id="setup-msg"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -296,12 +344,13 @@ tbody td { padding: 10px 12px; font-size: 13px; vertical-align: middle; }
   <div class="sbar"><div class="sdot" id="sdot"></div><span id="slbl">جاري الاتصال...</span></div>
   <div class="topbar">
     <div class="tb-left">
-      <div class="tb-logo">💊</div>
+      <div class="tb-logo"><svg viewBox="0 0 512 512"><use href="#logo"/></svg></div>
       <div class="tb-brand"><b>نظام الإدارة المالية</b><span>شركة توزيع الأدوية</span></div>
     </div>
     <div class="tb-right">
       <span class="tb-name" id="t-name"></span>
       <span class="tb-role" id="t-role"></span>
+      <button class="btn-logout" onclick="changeOwnPassword()" title="تغيير كلمة المرور">🔑</button>
       <button class="btn-logout" onclick="doLogout()">خروج</button>
     </div>
   </div>
@@ -313,6 +362,7 @@ tbody td { padding: 10px 12px; font-size: 13px; vertical-align: middle; }
       <div class="sec" id="s-assign"></div>
       <div class="sec" id="s-mine"></div>
       <div class="sec" id="s-tracker"></div>
+      <div class="sec" id="s-exec"></div>
       <div class="sec" id="s-chat"></div>
       <div class="sec" id="s-reports"></div>
       <div class="sec" id="s-daily"></div>
@@ -341,6 +391,7 @@ tbody td { padding: 10px 12px; font-size: 13px; vertical-align: middle; }
   <div class="mm-item" onclick="goSec('assign');setNav('assign');closeMore()"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z"/></svg>توزيع المهام</div>
   <div class="mm-item" onclick="goSec('reports');setNav('reports');closeMore()"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>التقارير</div>
   <div class="mm-item" onclick="goSec('users');setNav('users');closeMore()"><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>المستخدمون</div>
+  <div class="mm-item" id="mm-exec" onclick="goSec('exec');setNav('exec');closeMore()"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>تقارير الإنجاز</div>
   <div class="mm-item" id="mm-daily" onclick="goSec('daily');setNav('daily');closeMore()"><svg viewBox="0 0 24 24"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>التقرير اليومي</div>
   <div class="mm-item" onclick="goSec('chat');setNav('chat');closeMore()"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>الدردشة</div>
   <div class="mm-item" onclick="goSec('tracker');setNav('tracker');closeMore()"><svg viewBox="0 0 24 24"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>سجل الإنجاز</div>
@@ -370,14 +421,16 @@ tbody td { padding: 10px 12px; font-size: 13px; vertical-align: middle; }
 // ═══════════════════════════════════════
 // FIREBASE
 // ═══════════════════════════════════════
-firebase.initializeApp({
-  apiKey: "AIzaSyAu0BaERWe7VDtc4aHUjI2OwqNZVnN-Ew8",
-  authDomain: "financialdashboard-6f9b5.firebaseapp.com",
-  projectId: "financialdashboard-6f9b5",
-  storageBucket: "financialdashboard-6f9b5.firebasestorage.app",
-  messagingSenderId: "282963221393",
-  appId: "1:282963221393:web:ea983c822a2085c421d830"
-});
+const firebaseConfig = {
+  apiKey: "AIzaSyBDXoQ5VqqCJ-rqql0VYX9Q7sxB6LFIgIY",
+  authDomain: "financial-dashboard-7621e.firebaseapp.com",
+  projectId: "financial-dashboard-7621e",
+  storageBucket: "financial-dashboard-7621e.firebasestorage.app",
+  messagingSenderId: "81177466667",
+  appId: "1:81177466667:web:74d35fa1cf957289ea176e"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
 const db = firebase.firestore();
 
 // ═══════════════════════════════════════
@@ -385,6 +438,7 @@ const db = firebase.firestore();
 // ═══════════════════════════════════════
 const ROLES = {
   admin:       { l: "مدير النظام",      s: "أدمن",       av: "av-g" },
+  ceo:         { l: "الرئيس التنفيذي (CEO)", s: "CEO",     av: "av-p" },
   cfo:         { l: "المدير المالي",     s: "م.مالي",     av: "av-g" },
   chief_acc:   { l: "رئيس حسابات",      s: "ر.حسابات",   av: "av-a" },
   auditor:     { l: "مراجع حسابات",     s: "مراجع",      av: "av-b" },
@@ -404,12 +458,14 @@ const ALL_PERMS = {
   viewAllTasks:  "عرض كل المهام",
   manageUsers:   "إدارة المستخدمين",
   viewReports:   "التقارير",
-  viewMonthly:   "الجدول الشهري"
+  viewMonthly:   "الجدول الشهري",
+  viewExec:      "تقارير الإنجاز التنفيذية"
 };
 
 const ROLE_PERMS = {
-  admin:       { viewFinancial:1, editFinancial:1, assignTasks:1, deleteTask:1, viewAllTasks:1, manageUsers:1, viewReports:1, viewMonthly:1 },
-  cfo:         { viewFinancial:1, editFinancial:1, assignTasks:1, deleteTask:1, viewAllTasks:1, manageUsers:1, viewReports:1, viewMonthly:1 },
+  admin:       { viewFinancial:1, editFinancial:1, assignTasks:1, deleteTask:1, viewAllTasks:1, manageUsers:1, viewReports:1, viewMonthly:1, viewExec:1 },
+  ceo:         { viewFinancial:1, viewAllTasks:1, viewReports:1, viewMonthly:1, viewExec:1 },
+  cfo:         { viewFinancial:1, editFinancial:1, assignTasks:1, deleteTask:1, viewAllTasks:1, manageUsers:1, viewReports:1, viewMonthly:1, viewExec:1 },
   chief_acc:   { viewFinancial:1, assignTasks:1, viewAllTasks:1, viewReports:1, viewMonthly:1 },
   auditor:     { viewFinancial:1, viewAllTasks:1, viewReports:1, viewMonthly:1 },
   senior_acc:  { viewFinancial:1, viewReports:1, viewMonthly:1 },
@@ -420,7 +476,6 @@ const ROLE_PERMS = {
   store_mgr:   { assignTasks:1, viewMonthly:1 }
 };
 
-const SK = "fin_sys_v3";
 
 // ═══════════════════════════════════════
 // STATE
@@ -436,7 +491,7 @@ var unsubT = null, unsubF = null, unsubU = null;
 // ═══════════════════════════════════════
 // HELPERS
 // ═══════════════════════════════════════
-function can(p) { return !!(CU && CU.permissions && CU.permissions[p]); }
+function can(p) { return !!(CU && (CU.role === "admin" || (CU.permissions && CU.permissions[p]))); }
 function fmt(n) { if (n == null || n === "") return "—"; return Number(n).toLocaleString("ar-EG"); }
 function fmtD(d) { if (!d) return "—"; var p = d.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
 function ini(s) { if (!s) return "?"; var w = s.trim().split(" "); return (w[0][0] + (w.length > 1 ? w[w.length-1][0] : (w[0][1] || ""))).toUpperCase(); }
@@ -487,8 +542,10 @@ async function hashPass(str) {
 // AUTH VIEWS
 // ═══════════════════════════════════════
 function showView(id) {
-  document.getElementById("login-view").style.display = "block";
-  document.getElementById("login-msg").className = "msg";
+  ["login-view", "setup-view"].forEach(function(v) {
+    var e = document.getElementById(v);
+    if (e) e.style.display = (v === id) ? "block" : "none";
+  });
 }
 
 function setMsg(id, text, type) {
@@ -496,75 +553,152 @@ function setMsg(id, text, type) {
   if (!el) return;
   el.textContent = text;
   el.className = "msg " + (type || "err");
+  if (!text) el.className = "msg";
 }
 
-// ═══════════════════════════════════════
-// LOGIN
-// ═══════════════════════════════════════
+var MIN_PW = 8;
+var authBusy = false, loginTries = 0, loginLock = 0;
+var keyOf = async function(u) { return (await hashPass(String(u).trim().toLowerCase())).slice(0, 24); };
+var emailOf = function(h, rev) { return "f" + h + (rev ? "." + rev : "") + "@fin.apc.local"; };
+function isNetErr(e) { return /unavailable|network|offline/i.test(String((e && e.code) || "") + " " + String((e && e.message) || "")); }
+function authMsg(e) {
+  var c = (e && e.code) || "";
+  if (c === "auth/too-many-requests") return "محاولات كتير — استنى شوية وجرّب تاني";
+  if (c === "auth/network-request-failed") return "مفيش اتصال بالإنترنت";
+  if (c === "auth/weak-password") return "كلمة المرور ضعيفة";
+  if (c === "auth/requires-recent-login" || c === "auth/invalid-credential" || c === "auth/wrong-password") return "كلمة المرور الحالية غلط";
+  if (c === "auth/operation-not-allowed") return "لازم تفعّل Email/Password من Firebase Console ← Authentication ← Sign-in method";
+  return (e && e.message) || String(e);
+}
+function validUsername(u) { return /^[a-z0-9_]{3,30}$/.test(u); }
+
+// ═══════ جلسة الدخول (Firebase Auth) ═══════
+auth.onAuthStateChanged(function(u) {
+  if (authBusy) return;
+  if (u) handleSignedIn(u); else goToLogin();
+});
+
+async function goToLogin() {
+  CU = null;
+  document.getElementById("app").style.display = "none";
+  document.getElementById("auth").style.display = "block";
+  document.getElementById("bav").style.display = "none";
+  showView("login-view");
+  try {
+    var b = await db.collection("meta").doc("bootstrap").get();
+    if (!b.exists) showView("setup-view");   // أول تشغيل: مفيش مدير لسه
+  } catch (e) {}
+}
+
+async function handleSignedIn(user) {
+  if (CU && CU.uid === user.uid) return;
+  try {
+    var d = await db.collection("users").doc(user.uid).get();
+    if (!d.exists || d.data().status !== "active") {
+      var why = d.exists ? "الحساب موقوف — تواصل مع المدير" : "الحساب غير مفعّل في النظام — تواصل مع المدير";
+      await auth.signOut();
+      showView("login-view"); setMsg("login-msg", why);
+      return;
+    }
+    CU = Object.assign({ uid: user.uid }, d.data());
+    startApp();
+  } catch (e) {
+    showView("login-view");
+    setMsg("login-msg", isNetErr(e) ? "مفيش اتصال بالإنترنت" : "تعذّر تحميل الحساب: " + (e.code || e.message));
+  }
+}
+
 async function doLogin() {
   var u = (document.getElementById("inp-u").value || "").trim().toLowerCase();
   var p = (document.getElementById("inp-p").value || "");
   var btn = document.getElementById("login-btn");
-
-  if (!u || !p) { setMsg("login-msg", "يرجى إدخال اسم المستخدم وكلمة المرور"); return; }
-
-  btn.disabled = true;
-  btn.textContent = "جاري الدخول...";
   setMsg("login-msg", "", "");
-
+  if (!u || !p) { setMsg("login-msg", "اكتب اسم المستخدم وكلمة المرور"); return; }
+  if (Date.now() < loginLock) { setMsg("login-msg", "استنى " + Math.ceil((loginLock - Date.now()) / 1000) + " ثانية وجرّب تاني"); return; }
+  btn.disabled = true; btn.textContent = "جاري الدخول...";
+  var bad = function() {
+    if (++loginTries >= 5) { loginLock = Date.now() + 30000; loginTries = 0; }
+    setMsg("login-msg", "اسم المستخدم أو كلمة المرور غير صحيحة");
+  };
   try {
-    var doc1 = await db.collection("sys_users").doc(u).get();
-    var data = null;
-    if (doc1.exists) {
-      data = doc1.data();
-    } else {
-      var snap = await db.collection("sys_users").where("username","==",u).limit(1).get();
-      if (!snap.empty) data = snap.docs[0].data();
+    var h = await keyOf(u);
+    var m = await db.collection("usernames").doc(h).get();
+    if (!m.exists) bad();
+    else {
+      try { await auth.signInWithEmailAndPassword(m.data().email, p); loginTries = 0; document.getElementById("inp-p").value = ""; }
+      catch (e) { if (e.code === "auth/too-many-requests" || e.code === "auth/network-request-failed") setMsg("login-msg", authMsg(e)); else bad(); }
     }
-    if (!data) {
-      setMsg("login-msg", "اسم المستخدم غير موجود");
-    } else if (data.status === "suspended") {
-      setMsg("login-msg", "الحساب موقوف — تواصل مع المدير");
-    } else {
-      var hash = await hashPass(p);
-      var ok = (data.hash === hash);
-      if (!ok) {
-        setMsg("login-msg", "كلمة المرور غير صحيحة");
-      } else {
-        CU = data;
-        sessionStorage.setItem(SK, JSON.stringify({ username: CU.username }));
-        startApp();
-      }
-    }
-  } catch (e) {
-    setMsg("login-msg", "خطأ: " + e.message);
-  }
-
-  btn.disabled = false;
-  btn.textContent = "دخول للنظام";
+  } catch (e) { setMsg("login-msg", isNetErr(e) ? "مفيش اتصال بالإنترنت" : "خطأ: " + (e.code || e.message)); }
+  btn.disabled = false; btn.textContent = "دخول للنظام";
 }
 
-// ملاحظة أمان: تم حذف ميزة "إعادة ضبط كلمة المرور" العامة من شاشة الدخول لأنها كانت
-// تسمح لأي زائر (بدون تسجيل دخول) بإنشاء/الاستيلاء على حساب admin مباشرة.
-// إعادة ضبط كلمة مرور أي مستخدم الآن تتم فقط من داخل النظام عبر صفحة "المستخدمون"
-// (بواسطة admin مسجّل دخوله بالفعل) — أو يدويًا من Firebase Console عند فقدان كل الحسابات.
+// ═══════ إنشاء أول مدير (مرة واحدة بس — القواعد بتمنع تكراره) ═══════
+async function doSetup() {
+  var u = (document.getElementById("su-u").value || "").trim().toLowerCase();
+  var n = (document.getElementById("su-n").value || "").trim();
+  var p = (document.getElementById("su-p").value || "");
+  var btn = document.getElementById("su-btn");
+  setMsg("setup-msg", "", "");
+  if (!validUsername(u)) { setMsg("setup-msg", "اسم المستخدم: حروف إنجليزية صغيرة وأرقام و _ (3 إلى 30)"); return; }
+  if (!n) { setMsg("setup-msg", "اكتب الاسم الكامل"); return; }
+  if (p.length < MIN_PW) { setMsg("setup-msg", "كلمة المرور " + MIN_PW + " أحرف على الأقل"); return; }
+  btn.disabled = true; btn.textContent = "جاري الإنشاء...";
+  authBusy = true;
+  var cred = null;
+  try {
+    var h = await keyOf(u), email = emailOf(h, 0);
+    cred = await auth.createUserWithEmailAndPassword(email, p);
+    var perms = {}; Object.keys(ALL_PERMS).forEach(function(k) { perms[k] = true; });
+    var ts = firebase.firestore.FieldValue.serverTimestamp();
+    var b = db.batch();
+    b.set(db.collection("meta").doc("bootstrap"), { uid: cred.user.uid, at: ts });
+    b.set(db.collection("users").doc(cred.user.uid), { username: u, usernameKey: h, fullname: n, role: "admin", status: "active", permissions: perms, email: email, rev: 0, createdAt: ts });
+    b.set(db.collection("usernames").doc(h), { email: email, uid: cred.user.uid });
+    await b.commit();
+    authBusy = false;
+    document.getElementById("su-p").value = "";
+    await handleSignedIn(cred.user);
+  } catch (e) {
+    authBusy = false;
+    try { if (cred && cred.user) await cred.user.delete(); } catch (e2) {}
+    setMsg("setup-msg", (e.code === "permission-denied") ? "تم إنشاء المدير الأول قبل كده — ارجع لشاشة الدخول" : authMsg(e));
+  }
+  btn.disabled = false; btn.textContent = "إنشاء حساب المدير";
+}
 
-// ═══════════════════════════════════════
-// LOGOUT
-// ═══════════════════════════════════════
-function doLogout() {
+// ═══════ خروج / تغيير كلمة مروري ═══════
+async function doLogout() {
   if (unsubT) { unsubT(); unsubT = null; }
   if (unsubF) { unsubF(); unsubF = null; }
   if (unsubU) { unsubU(); unsubU = null; }
-  CU = null; TASKS = []; ALL_USERS = []; FIN = null; charts = {};
-  sessionStorage.removeItem(SK);
-  document.getElementById("app").style.display = "none";
-  document.getElementById("auth").style.display = "block";
-  document.getElementById("bav").style.display = "none";
-  document.getElementById("inp-u").value = "";
-  document.getElementById("inp-p").value = "";
-  showView("login-view");
+  try { await auth.signOut(); } catch (e) {}
+  location.reload();
 }
+
+async function changeOwnPassword() {
+  var u = auth.currentUser; if (!u) return;
+  var cur = prompt("كلمة المرور الحالية"); if (cur == null) return;
+  var np = prompt("كلمة المرور الجديدة (" + MIN_PW + " أحرف على الأقل)"); if (np == null) return;
+  if (np.length < MIN_PW) { toast("t-err", "❌ كلمة المرور لازم تكون " + MIN_PW + " أحرف على الأقل"); return; }
+  try {
+    await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, cur));
+    await u.updatePassword(np); toast("t-ok", "🔑 تم تغيير كلمة المرور");
+  } catch (e) { toast("t-err", "❌ " + authMsg(e)); }
+}
+
+// إنشاء حساب Auth من غير ما نطيّر جلسة المدير (تطبيق ثانوي)
+var secAuth = null;
+async function createAuthAccount(h, pw, startRev) {
+  if (!secAuth) secAuth = firebase.initializeApp(firebaseConfig, "secondary").auth();
+  for (var rev = startRev || 0; rev < (startRev || 0) + 8; rev++) {
+    var email = emailOf(h, rev);
+    try { var c = await secAuth.createUserWithEmailAndPassword(email, pw); await secAuth.signOut(); return { uid: c.user.uid, email: email, rev: rev }; }
+    catch (e) { if (e.code === "auth/email-already-in-use") continue; throw e; }
+  }
+  throw new Error("تعذّر إنشاء الحساب — جرّب اسم مستخدم تاني");
+}
+function usersFromSnap(s) { return s.docs.map(function(d) { return Object.assign({ uid: d.id }, d.data()); }); }
+
 
 // ═══════════════════════════════════════
 // START APP
@@ -589,6 +723,7 @@ var NAV = [
   { id: "fin",     l: "الخطة المالية",    ico: "M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z", perm: "viewFinancial" },
   { id: "assign",  l: "توزيع المهام",     ico: "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z", perm: "assignTasks" },
   { id: "tracker", l: "سجل الإنجاز", ico: "M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z" },
+  { id: "exec",    l: "تقارير الإنجاز", ico: "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z", perm: "viewExec" },
   { id: "mine",    l: "مهامي",            ico: "M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z" },
   { id: "reports", l: "التقارير",         ico: "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z", perm: "viewReports" },
   { id: "users",   l: "المستخدمون",       ico: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z", perm: "manageUsers" },
@@ -602,6 +737,8 @@ function buildNav() {
   // إخفاء التقرير اليومي في قائمة المزيد للي ملهمش صلاحية
   var mmDaily = document.getElementById("mm-daily");
   if (mmDaily) mmDaily.style.display = can("manageUsers") ? "flex" : "none";
+  var mmExec = document.getElementById("mm-exec");
+  if (mmExec) mmExec.style.display = can("viewExec") ? "flex" : "none";
   NAV.filter(function(n) { return !n.perm || can(n.perm); }).forEach(function(n) {
     html += '<div class="ni" id="nv-' + n.id + '" onclick="goSec(\'' + n.id + '\')">' +
       '<svg viewBox="0 0 24 24"><path d="' + n.ico + '"/></svg>' + n.l + '</div><div class="nb"></div>';
@@ -617,7 +754,7 @@ function goSec(id) {
   var si = document.getElementById("s-" + id);
   if (ni) ni.classList.add("on");
   if (si) si.classList.add("on");
-  var fns = { dash: rDash, fin: rFin, assign: rAssign, tracker: rTracker, chat: rChat, mine: rMine, reports: rReports, daily: rDaily, users: rUsers, jobs: rJobs };
+  var fns = { dash: rDash, fin: rFin, assign: rAssign, tracker: rTracker, exec: rExec, chat: rChat, mine: rMine, reports: rReports, daily: rDaily, users: rUsers, jobs: rJobs };
   // Unsubscribe chat listener when leaving chat
   if (id !== "chat" && CHAT_UNSUB) { CHAT_UNSUB(); CHAT_UNSUB = null; }
   if (fns[id]) fns[id]();
@@ -657,7 +794,7 @@ function subscribeData() {
     updateBadges();
   }, function() { setStatus("err", "❌ انقطع الاتصال"); });
 
-  unsubF = db.collection("plans").doc("main").onSnapshot(function(d) {
+  if (can("viewFinancial")) unsubF = db.collection("plans").doc("main").onSnapshot(function(d) {
     if (d.exists) {
       FIN = d.data();
       var sec = (document.querySelector(".sec.on") || {}).id;
@@ -665,15 +802,15 @@ function subscribeData() {
       if (sec === "s-dash") rDash();
       updateBadges();
     }
-  });
+  }, function() {});
 
   if (can("manageUsers") || can("assignTasks")) {
-    unsubU = db.collection("sys_users").onSnapshot(function(s) {
-      ALL_USERS = s.docs.map(function(d) { return d.data(); });
+    unsubU = db.collection("users").onSnapshot(function(s) {
+      ALL_USERS = usersFromSnap(s);
       var sec = (document.querySelector(".sec.on") || {}).id;
       if (sec === "s-users")  rUsers();
       if (sec === "s-assign") rAssign();
-    });
+    }, function() {});
   }
 }
 
@@ -683,6 +820,7 @@ async function loadConfig() {
     if (jdoc.exists && jdoc.data().duties) JD = jdoc.data().duties;
     else JD = {
       admin: ["إدارة النظام والمستخدمين","الوصول لكل الصلاحيات"],
+      ceo: ["متابعة الأداء المالي العام","اعتماد الخطط والميزانيات","مراجعة تقارير الإنجاز"],
       cfo: ["الإشراف على العمليات المالية","اعتماد الميزانيات","توزيع المهام"],
       chief_acc: ["الإشراف على القوائم المالية","مراجعة قيود اليومية"],
       auditor: ["مراجعة الفواتير","رفع تقارير المراجعة"],
@@ -1002,8 +1140,8 @@ async function applyDailyTasks(btn) {
   // Load users if needed
   if (!ALL_USERS.length) {
     try {
-      var usnap = await db.collection("sys_users").get();
-      ALL_USERS = usnap.docs.map(function(d){return d.data();});
+      var usnap = await db.collection("users").get();
+      ALL_USERS = usersFromSnap(usnap);
     } catch(e) {}
   }
   if (!Object.keys(JD).length) await loadConfig();
@@ -1104,7 +1242,7 @@ async function rDaily() {
   if (!can("manageUsers")) { document.getElementById("s-daily").innerHTML='<div class="empty">⛔ ليس لديك صلاحية</div>'; return; }
   document.getElementById("s-daily").innerHTML='<div class="empty">⏳ جاري تحميل التقرير...</div>';
   if (!ALL_USERS.length) {
-    try { var usnap = await db.collection("sys_users").get(); ALL_USERS = usnap.docs.map(function(d){return d.data();}); } catch(e) {}
+    try { var usnap = await db.collection("users").get(); ALL_USERS = usersFromSnap(usnap); } catch(e) {}
   }
   var today2 = new Date();
   var todayStr = today2.toISOString().split("T")[0];
@@ -1166,7 +1304,7 @@ function rUsers() {
   h += '<div class="fb"><h3>اضافة مستخدم جديد</h3>';
   h += '<div class="fg">';
   h += '<div><label>اسم المستخدم</label><input id="nu-u" type="text" placeholder="username" autocapitalize="none"/></div>';
-  h += '<div><label>كلمة المرور</label><input id="nu-p" type="text" placeholder="كلمة المرور..." style="font-family:monospace"/></div>';
+  h += '<div><label>كلمة المرور</label><input id="nu-p" type="text" placeholder="8 أحرف على الأقل" style="font-family:monospace" autocomplete="off"/></div>';
   h += '</div>';
   h += '<div class="fg">';
   h += '<div><label>الاسم الكامل</label><input id="nu-n" type="text" placeholder="اسم الموظف..."/></div>';
@@ -1228,29 +1366,38 @@ function applyRP() {
 
 async function createUser() {
   var u = ((document.getElementById("nu-u")||{}).value||"").trim().toLowerCase();
-  var p = ((document.getElementById("nu-p")||{}).value||"").trim();
+  var p = ((document.getElementById("nu-p")||{}).value||"");
   var n = ((document.getElementById("nu-n")||{}).value||"").trim();
   var r = (document.getElementById("nu-r")||{}).value;
   var ok=document.getElementById("nu-ok"), er=document.getElementById("nu-err");
   ok.style.display="none"; er.style.display="none";
-  if(!u||!p||!n){er.textContent="يرجى ملء كل الحقول";er.style.display="inline";return;}
-  if(p.length<4){er.textContent="كلمة المرور 4 أحرف على الأقل";er.style.display="inline";return;}
-  var ex=await db.collection("sys_users").doc(u).get();
-  if(ex.exists){er.textContent="اسم المستخدم مستخدم بالفعل";er.style.display="inline";return;}
+  var fail=function(m){er.textContent=m;er.style.display="inline";};
+  if(!u||!p||!n){fail("يرجى ملء كل الحقول");return;}
+  if(!validUsername(u)){fail("اسم المستخدم: حروف إنجليزية صغيرة وأرقام و _ فقط (3 إلى 30)");return;}
+  if(p.length<MIN_PW){fail("كلمة المرور "+MIN_PW+" أحرف على الأقل");return;}
+  if(r==="admin" && CU.role!=="admin"){fail("إنشاء مدير نظام للأدمن فقط");return;}
   var perms={};Object.keys(ALL_PERMS).forEach(function(pk){perms[pk]=!!(document.getElementById("nup-"+pk)||{}).checked;});
   try{
-    var hash=await hashPass(p);
-    await db.collection("sys_users").doc(u).set({username:u,fullname:n,role:r,status:"active",hash:hash,permissions:perms,createdBy:CU.username,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    var h=await keyOf(u);
+    if((await db.collection("usernames").doc(h).get()).exists){fail("اسم المستخدم مستخدم بالفعل");return;}
+    var acc=await createAuthAccount(h,p,0);
+    var ts=firebase.firestore.FieldValue.serverTimestamp();
+    var b=db.batch();
+    b.set(db.collection("users").doc(acc.uid),{username:u,usernameKey:h,fullname:n,role:r,status:"active",permissions:perms,email:acc.email,rev:acc.rev,createdBy:CU.username,createdAt:ts});
+    b.set(db.collection("usernames").doc(h),{email:acc.email,uid:acc.uid});
+    await b.commit();
     ok.textContent="✅ تم إنشاء حساب "+n; ok.style.display="inline";
     ["nu-u","nu-p","nu-n"].forEach(function(id){var el=document.getElementById(id);if(el)el.value="";});
     toast("t-ok","✅ تم إنشاء الحساب");
-    setTimeout(rUsers,800);
-  }catch(e){er.textContent="خطأ: "+e.message;er.style.display="inline";}
+    loadUsersNow().then(rUsers);
+  }catch(e){fail("خطأ: "+authMsg(e));}
 }
+async function loadUsersNow(){ try{ ALL_USERS=usersFromSnap(await db.collection("users").get()); }catch(e){} }
+function userByName(n){ return ALL_USERS.find(function(x){return x.username===n;}); }
 
 function openEditUser(username) {
-  var u = ALL_USERS.find(function(x){return x.username===username;}); if(!u)return;
-  var rOpts = Object.keys(ROLES).map(function(r){return '<option value="'+r+'"'+(r===u.role?' selected':'')+'>'+ROLES[r].l+'</option>';}).join('');
+  var u = userByName(username); if(!u)return;
+  var rOpts = Object.keys(ROLES).map(function(r){return '<option value="'+esc(r)+'"'+(r===u.role?' selected':'')+'>'+esc(ROLES[r].l)+'</option>';}).join('');
   var perms = u.permissions || {};
   var body = '<div class="fg" style="margin-bottom:12px">';
   body += '<div><label>الاسم الكامل</label><input id="eu-n" type="text" value="'+(esc(u.fullname||u.username))+'"/></div>';
@@ -1262,59 +1409,85 @@ function openEditUser(username) {
   });
   body += '</div>';
   body += '<div style="display:flex;gap:8px">';
-  body += '<button class="btn-main" style="flex:1;justify-content:center" data-u="'+username+'" onclick="saveUserEdit(this.dataset.u)">حفظ</button>';
+  body += '<button class="btn-main" style="flex:1;justify-content:center" data-u="'+esc(username)+'" onclick="saveUserEdit(this.dataset.u)">حفظ</button>';
   body += '<button style="flex:1;padding:9px;background:#f1f5ff;border:1.5px solid #dde5f7;border-radius:8px;cursor:pointer;font-family:Tajawal,sans-serif;font-weight:600" onclick="closeModal()">الغاء</button>';
   body += '</div>';
-  openModal("تعديل: "+(esc(u.fullname||u.username)), body);
+  openModal("تعديل: "+(u.fullname||u.username), body);
 }
 
-
 async function saveUserEdit(username) {
+  var u = userByName(username); if(!u)return;
   var role=(document.getElementById("eu-r")||{}).value;
   var fullname=((document.getElementById("eu-n")||{}).value||"").trim();
+  if(username===CU.username && role!==CU.role){toast("t-err","❌ مينفعش تغيّر وظيفة حسابك بنفسك");return;}
+  if(role==="admin" && CU.role!=="admin"){toast("t-err","❌ تعيين مدير نظام للأدمن فقط");return;}
   var perms={};Object.keys(ALL_PERMS).forEach(function(p){perms[p]=!!(document.getElementById("eup-"+p)||{}).checked;});
   try{
     var upd={role:role,permissions:perms};if(fullname)upd.fullname=fullname;
-    await db.collection("sys_users").doc(username).update(upd);
-    if(username===CU.username){CU.fullname=fullname||CU.fullname;CU.role=role;document.getElementById("t-name").textContent=CU.fullname;document.getElementById("t-role").textContent=(ROLES[CU.role]||{}).l||CU.role;}
-    closeModal();toast("t-ok","✅ تم التحديث");setTimeout(rUsers,600);
+    await db.collection("users").doc(u.uid).update(upd);
+    if(username===CU.username){CU.fullname=fullname||CU.fullname;CU.permissions=perms;document.getElementById("t-name").textContent=CU.fullname;}
+    Object.assign(u,upd);
+    closeModal();toast("t-ok","✅ تم التحديث");setTimeout(rUsers,300);
   }catch(e){toast("t-err","❌ "+e.message);}
 }
 
 function openChgPass(username) {
+  if(username===CU.username){changeOwnPassword();return;}
   var body = '<div class="fg f1" style="margin-bottom:14px">';
-  body += '<label>كلمة المرور الجديدة</label>';
-  body += '<input id="np-v" type="text" placeholder="اكتب هنا..." style="font-family:monospace;font-size:15px"/>';
+  body += '<label>كلمة المرور الجديدة ('+MIN_PW+' أحرف على الأقل)</label>';
+  body += '<input id="np-v" type="text" placeholder="اكتب هنا..." style="font-family:monospace;font-size:15px" autocomplete="off"/>';
   body += '</div><div style="display:flex;gap:8px">';
-  body += '<button class="btn-main" style="flex:1;justify-content:center" data-u="'+username+'" onclick="saveNewPass(this.dataset.u)">تغيير</button>';
+  body += '<button class="btn-main" style="flex:1;justify-content:center" data-u="'+esc(username)+'" onclick="saveNewPass(this.dataset.u)">تغيير</button>';
   body += '<button style="flex:1;padding:9px;background:#f1f5ff;border:1.5px solid #dde5f7;border-radius:8px;cursor:pointer;font-family:Tajawal,sans-serif;font-weight:600" onclick="closeModal()">الغاء</button>';
   body += '</div>';
   openModal("تغيير كلمة مرور @"+username, body);
 }
 
-
+// كلمة مرور مستخدم تاني: بنفتح حساب Auth جديد (rev+1) وننقل ملفه له ونمسح القديم (مفيش Admin SDK في المتصفح)
 async function saveNewPass(username) {
-  var val=((document.getElementById("np-v")||{}).value||"").trim();
-  if(!val||val.length<4){toast("t-err","❌ كلمة المرور 4 أحرف على الأقل");return;}
-  var hash=await hashPass(val);
-  try{await db.collection("sys_users").doc(username).update({hash:hash});closeModal();toast("t-ok","🔑 تم تغيير كلمة المرور");}
-  catch(e){toast("t-err","❌ "+e.message);}
+  var u = userByName(username); if(!u)return;
+  var val=((document.getElementById("np-v")||{}).value||"");
+  if(val.length<MIN_PW){toast("t-err","❌ كلمة المرور "+MIN_PW+" أحرف على الأقل");return;}
+  try{
+    var h=u.usernameKey||await keyOf(u.username), acc=await createAuthAccount(h,val,(u.rev||0)+1);
+    var data=Object.assign({},u); delete data.uid;
+    data.usernameKey=h; data.email=acc.email; data.rev=acc.rev;
+    var b=db.batch();
+    b.set(db.collection("users").doc(acc.uid),data);
+    b.set(db.collection("usernames").doc(h),{email:acc.email,uid:acc.uid});
+    b.delete(db.collection("users").doc(u.uid));
+    await b.commit();
+    closeModal();toast("t-ok","🔑 تم تغيير كلمة المرور");
+    loadUsersNow().then(rUsers);
+  }catch(e){toast("t-err","❌ "+authMsg(e));}
 }
 
 async function toggleStatus(username,current){
+  var u = userByName(username); if(!u)return;
   var ns=current==="active"?"suspended":"active";
   if(!confirm((ns==="suspended"?"تعليق":"تفعيل")+" حساب @"+username+"؟"))return;
-  await db.collection("sys_users").doc(username).update({status:ns});
-  toast("t-ok",ns==="suspended"?"🚫 تم التعليق":"✅ تم التفعيل");
-  setTimeout(rUsers,600);
+  try{
+    await db.collection("users").doc(u.uid).update({status:ns}); u.status=ns;
+    toast("t-ok",ns==="suspended"?"🚫 تم التعليق":"✅ تم التفعيل");
+    setTimeout(rUsers,300);
+  }catch(e){toast("t-err","❌ "+e.message);}
 }
 
 async function deleteUser(username){
-  if(username==="admin"){toast("t-err","❌ لا يمكن حذف حساب admin");return;}
+  var u = userByName(username); if(!u)return;
+  if(username===CU.username){toast("t-err","❌ لا يمكن حذف حسابك");return;}
+  if(u.role==="admin" && CU.role!=="admin"){toast("t-err","❌ حذف مدير النظام للأدمن فقط");return;}
   if(!confirm("حذف حساب @"+username+" نهائياً؟"))return;
-  await db.collection("sys_users").doc(username).delete();
-  toast("t-ok","🗑️ تم الحذف");setTimeout(rUsers,600);
+  try{
+    var b=db.batch();
+    b.delete(db.collection("users").doc(u.uid));
+    if(u.usernameKey) b.delete(db.collection("usernames").doc(u.usernameKey));
+    await b.commit();
+    ALL_USERS=ALL_USERS.filter(function(x){return x.uid!==u.uid;});
+    toast("t-ok","🗑️ تم الحذف");setTimeout(rUsers,300);
+  }catch(e){toast("t-err","❌ "+e.message);}
 }
+
 
 // ═══════════════════════════════════════
 // JOBS
@@ -1430,173 +1603,125 @@ async function saveJobs(){try{await db.collection("config").doc("jobs").set({dut
 // ═══════════════════════════════════════
 // TRACKER — سجل الإنجاز الشهري
 // ═══════════════════════════════════════
-var TRACKER_DATA = {}; // cache: docKey -> {taskName: {d1:0/1, d2:0/1,...}}
+var TRACKER_DATA = {}; // ym -> { username: { taskKey: { d1:1, d5:1 } } }
+var TR = { ym: "", uname: "", duties: [], canEdit: false };
+
+function ymOf(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+function monthInfo(ym) {
+  var p = ym.split("-"), y = +p[0], m = +p[1], n = new Date();
+  var dim = new Date(y, m, 0).getDate();
+  var cur = n.getFullYear() * 12 + n.getMonth() + 1, me = y * 12 + m;
+  return { y: y, m: m, dim: dim, isNow: me === cur, isFuture: me > cur, todayD: n.getDate(), activeDays: me === cur ? n.getDate() : (me < cur ? dim : 0) };
+}
+function isFriday(y, m, d) { return new Date(y, m - 1, d).getDay() === 5; }
+function workDays(mi, noFri) {
+  var a = []; for (var d = 1; d <= mi.activeDays; d++) { if (!(noFri && isFriday(mi.y, mi.m, d))) a.push(d); } return a;
+}
+function monthOptions(sel) {
+  var now = new Date(), o = "";
+  for (var i = 0; i >= -11; i--) {
+    var d2 = new Date(now.getFullYear(), now.getMonth() + i, 1), ym = ymOf(d2);
+    o += '<option value="' + ym + '"' + (ym === sel ? " selected" : "") + '>' + d2.toLocaleDateString("ar-EG", { year: "numeric", month: "long" }) + '</option>';
+  }
+  return o;
+}
+async function getTrackerMonth(ym, fresh) {
+  if (!fresh && TRACKER_DATA[ym]) return TRACKER_DATA[ym];
+  var snap = await db.collection("tracker").doc(ym).get();
+  TRACKER_DATA[ym] = snap.exists ? snap.data() : {};
+  return TRACKER_DATA[ym];
+}
+function taskSafeKey(task) {
+  var h = 0; for (var i = 0; i < task.length; i++) { h = Math.imul(31, h) + task.charCodeAt(i) | 0; }
+  return "f" + Math.abs(h).toString(36);
+}
 
 async function rTracker() {
-  document.getElementById("s-tracker").innerHTML = '<div class="empty">⏳ جاري التحميل...</div>';
-  if (!ALL_USERS.length) {
-    try { var us = await db.collection("sys_users").get(); ALL_USERS = us.docs.map(function(d){return d.data();}); } catch(e) {}
-  }
+  var box = document.getElementById("s-tracker");
+  box.innerHTML = '<div class="empty">⏳ جاري التحميل...</div>';
+  if (!ALL_USERS.length) await loadUsersNow();
   if (!Object.keys(JD).length) await loadConfig();
-  var now = new Date();
-  var curYM = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0");
-  var canViewAll = can("viewAllTasks");
-  var opts = "";
-  for (var i = -5; i <= 1; i++) {
-    var d2 = new Date(now.getFullYear(), now.getMonth()+i, 1);
-    var ym = d2.getFullYear()+"-"+String(d2.getMonth()+1).padStart(2,"0");
-    var lbl = d2.toLocaleDateString("ar-EG",{year:"numeric",month:"long"});
-    opts += '<option value="'+ym+'"'+(ym===curYM?" selected":"")+'>'+lbl+'</option>';
-  }
-  var h = '<div class="pg-h">سجل الإنجاز</div><div class="pg-s">متابعة المهام اليومية بالشهر</div>';
-  h += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px">';
-  h += '<select class="msel" id="tr-month" onchange="loadTracker()">'+opts+'</select>';
-  if (canViewAll) {
+  var cur = ymOf(new Date());
+  var h = '<div class="pg-h">سجل الإنجاز</div><div class="pg-s">اضغط على الخانة لتسجيل المهمة (1) — واضغط تاني لإلغائها</div>';
+  h += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">';
+  h += '<select class="msel" id="tr-month" onchange="loadTracker()">' + monthOptions(cur) + '</select>';
+  if (can("viewAllTasks") || can("viewExec")) {
     h += '<select class="msel" id="tr-user" onchange="loadTracker()">';
-    h += '<option value="__all__">📊 عرض الكل</option>';
-    h += '<option value="'+CU.username+'">أنا — '+((ROLES[CU.role]||{}).l||CU.role)+'</option>';
-    ALL_USERS.filter(function(u){return u.status==="active"&&u.username!==CU.username;}).forEach(function(u){
-      h += '<option value="'+u.username+'">'+( esc(u.fullname||u.username))+' — '+((ROLES[u.role]||{}).l||u.role)+'</option>';
+    h += '<option value="' + esc(CU.username) + '">أنا — ' + esc((ROLES[CU.role] || {}).l || CU.role) + '</option>';
+    ALL_USERS.filter(function(u) { return u.status === "active" && u.username !== CU.username; }).forEach(function(u) {
+      h += '<option value="' + esc(u.username) + '">' + esc(u.fullname || u.username) + ' — ' + esc((ROLES[u.role] || {}).l || u.role) + '</option>';
     });
     h += '</select>';
   }
-  h += '</div>';
-  h += '<div id="tr-wrap"><div class="empty">⏳</div></div>';
-  document.getElementById("s-tracker").innerHTML = h;
+  h += '</div><div id="tr-wrap"><div class="empty">⏳</div></div>';
+  box.innerHTML = h;
   await loadTracker();
 }
 
 async function loadTracker() {
-  var ym = (document.getElementById("tr-month")||{}).value || new Date().toISOString().slice(0,7);
+  var ym = (document.getElementById("tr-month") || {}).value || ymOf(new Date());
   var uSel = document.getElementById("tr-user");
-  var uname = uSel ? uSel.value : CU.username;
+  var wrap = document.getElementById("tr-wrap");
+  wrap.innerHTML = '<div class="empty">⏳ جاري التحميل...</div>';
+  try { await getTrackerMonth(ym, true); }
+  catch (e) { wrap.innerHTML = '<div class="empty">❌ تعذّر التحميل: ' + esc(e.message) + '</div>'; return; }
+  TR.ym = ym; TR.uname = uSel ? uSel.value : CU.username;
+  drawTracker();
+}
 
-  document.getElementById("tr-wrap").innerHTML = '<div class="empty">⏳ جاري التحميل...</div>';
+function drawTracker() {
+  var wrap = document.getElementById("tr-wrap"); if (!wrap) return;
+  var old = wrap.querySelector(".dgw"), sl = old ? old.scrollLeft : 0, st = old ? old.scrollTop : 0;
+  var mi = monthInfo(TR.ym), data = (TRACKER_DATA[TR.ym] || {})[TR.uname] || {};
+  var uobj = userByName(TR.uname) || CU, role = uobj.role;
+  var duties = JD[role] || [], roleName = (ROLES[role] || {}).l || role;
+  TR.duties = duties;
+  TR.canEdit = (TR.uname === CU.username) || can("manageUsers");
+  if (!duties.length) { wrap.innerHTML = '<div class="empty">⚠️ لا توجد مهام محددة لوظيفة ' + esc(roleName) + ' — أضفها من صفحة الوظائف</div>'; return; }
 
-  // عرض الكل — للمدير المالي والأدمن
-  if (uname === "__all__") {
-    await loadTrackerAll(ym);
-    return;
-  }
-
-  var docKey = ym+"_"+uname;
-  if (!TRACKER_DATA[docKey]) {
-    try {
-      var snap = await db.collection("tracker").doc(ym).get();
-      var allData = snap.exists ? snap.data() : {};
-      TRACKER_DATA[docKey] = allData[uname] || {};
-    } catch(e) { TRACKER_DATA[docKey] = {}; }
-  }
-
-  var data = TRACKER_DATA[docKey];
-  var parts = ym.split("-"), year=+parts[0], month=+parts[1];
-  var dim = new Date(year, month, 0).getDate();
-  var now2 = new Date();
-  var isNow = now2.getFullYear()===year && now2.getMonth()+1===month;
-  var todayD = now2.getDate();
-
-  // Get user duties
-  var uobj = ALL_USERS.find(function(u){return u.username===uname;})||CU;
-  var role = uobj.role||CU.role;
-  var duties = JD[role]||[];
-  var roleName = (ROLES[role]||{}).l||role;
-  var canEdit = (uname===CU.username)||can("manageUsers");
-
-  if (!duties.length) {
-    document.getElementById("tr-wrap").innerHTML = '<div class="empty">⚠️ لا توجد مهام محددة لوظيفة '+roleName+' — أضف من صفحة الوظائف</div>';
-    return;
-  }
-
-  var totDone=0, totPoss=0;
-  // Build day headers
-  var days = []; for(var i=1;i<=dim;i++) days.push(i);
-  var tbl = '<div style="overflow-x:auto"><table class="mtbl"><thead><tr>';
-  tbl += '<th class="tc" style="min-width:140px">المهمة</th>';
-  days.forEach(function(d){
-    var isT=isNow&&d===todayD;
-    var isFri=new Date(year,month-1,d).getDay()===5;
-    tbl += '<th style="font-size:10px;min-width:28px;'+(isT?'background:#e8f5ee;color:#0B5E48;':'')+(isFri?'color:#E24B4A;':'')+'">'+(isT?'<b>'+d+'</b>':d)+'</th>';
-  });
-  tbl += '<th style="background:#e8f5ee;color:#0B5E48;font-size:11px;min-width:50px">مجموع</th>';
-  tbl += '<th style="background:#eef2ff;font-size:11px;min-width:45px">%</th>';
-  tbl += '</tr></thead><tbody>';
-
-  duties.forEach(function(task) {
-    var tk2 = taskSafeKey(task); var rowData = data[tk2] || data[task] || {};
-    var sum = 0;
-    days.forEach(function(d){ sum += Number(rowData["d"+d])||0; });
-    var activeDays = isNow ? todayD : dim;
-    var pct = activeDays>0?Math.min(Math.round(sum/activeDays*100),100):0;
-    var pc = pct>=80?"#0B5E48":pct>=50?"#854F0B":"#A32D2D";
-    totDone += sum; totPoss += activeDays;
-    tbl += '<tr><td class="tn">'+task+'</td>';
-    days.forEach(function(d){
-      var val = rowData["d"+d];
-      var isT = isNow&&d===todayD;
-      var v = (val!=null&&val!=="") ? Number(val) : "";
-      if (canEdit) {
-        tbl += '<td style="padding:2px;'+(isT?'background:#f0fdf4;':'')+'"><input class="dinput'+(v===1?" hv":"")+'" type="number" min="0" max="1" step="1" value="'+(v!==""?v:"")+'" style="width:26px;text-align:center;font-size:12px" onchange="saveTrackerCell(\''+ym+'\',\''+uname+'\',\''+task.replace(/'/g,"\\'")+'\',' +d+',this)"/></td>';
-      } else {
-        tbl += '<td style="text-align:center;font-size:12px;color:'+(v===1?"#0B5E48":v===0?"#E24B4A":"#94a3b8")+'">'+(v===1?"✓":v===0?"✗":"·")+'</td>';
-      }
+  var days = []; for (var d = 1; d <= mi.dim; d++) days.push(d);
+  var wd = workDays(mi, true), wdSet = {}; wd.forEach(function(x) { wdSet[x] = 1; });
+  var done = 0, dayTot = days.map(function() { return 0; }), rows = "";
+  duties.forEach(function(task, i) {
+    var row = data[taskSafeKey(task)] || {}, sum = 0, cells = "";
+    days.forEach(function(d) {
+      var on = Number(row["d" + d]) === 1;
+      var locked = !can("manageUsers") && (mi.isFuture || (mi.isNow && d > mi.todayD));
+      if (on) { sum++; dayTot[d - 1]++; if (wdSet[d]) done++; }
+      var cls = "dd" + (on ? " on" : "") + (isFriday(mi.y, mi.m, d) ? " fri" : "") + (mi.isNow && d === mi.todayD ? " today" : "") + ((!TR.canEdit || locked) ? " off" : "");
+      cells += '<td class="' + cls + '" data-d="' + d + '" onclick="tgCell(this)">' + (on ? "1" : "") + '</td>';
     });
-    tbl += '<td class="ts" style="color:'+pc+'">'+(sum||"—")+'</td>';
-    tbl += '<td style="text-align:center;font-size:11px;font-weight:700;color:'+pc+'">'+pct+'%</td></tr>';
+    rows += '<tr data-i="' + i + '"><td class="c-task" title="' + esc(task) + '">' + esc(task) + '</td><td class="c-tot"><b>' + sum + '</b><small>/' + mi.dim + '</small></td>' + cells + '</tr>';
   });
-
-  // Total row
-  var tPct = totPoss>0?Math.min(Math.round(totDone/totPoss*100),100):0;
-  var tC = tPct>=80?"#0B5E48":tPct>=50?"#854F0B":"#A32D2D";
-  tbl += '<tr style="background:#f0fdf4;font-weight:800;border-top:2px solid #1D9E75">';
-  tbl += '<td class="tn" style="color:#0B5E48">📊 الإجمالي</td>';
-  days.forEach(function(d){
-    var ds=0; duties.forEach(function(t){var tk3=taskSafeKey(t);ds+=Number((data[tk3]||data[t]||{})["d"+d])||0;});
-    tbl += '<td style="text-align:center;font-size:11px;font-weight:800;color:'+(ds>0?"#0B5E48":"#94a3b8")+'">'+(ds||"")+'</td>';
-  });
-  tbl += '<td class="ts" style="color:'+tC+'">'+totDone+'</td>';
-  tbl += '<td style="text-align:center;font-size:12px;font-weight:800;color:'+tC+'">'+tPct+'%</td></tr>';
-  tbl += '</tbody></table></div>';
-
-  // KPIs
-  var kpiH = '<div class="krow" style="margin-bottom:14px">'+
-    kpi("g","إجمالي المهام",duties.length,"مهمة")+
-    kpi("b","أيام الشهر",dim,"يوم")+
-    kpi("a","إجمالي الإنجاز",totDone,"مرة")+
-    kpi(tPct>=80?"g":tPct>=50?"a":"r","نسبة الإنجاز",tPct+"%","")+
-    '</div>';
-
-  // User badge
-  var badge = '<div style="font-size:13px;font-weight:700;color:#0B5E48;margin-bottom:10px;padding:8px 14px;background:#e8f5ee;border-radius:9px;border:1.5px solid #86efac">👤 '+(uobj.fullname||uname)+' — '+roleName+'</div>';
-
-  document.getElementById("tr-wrap").innerHTML = badge + kpiH + tbl;
+  var all = dayTot.reduce(function(a, b) { return a + b; }, 0);
+  var foot = '<tr class="ft"><td class="c-task">الإجمالي اليومي</td><td class="c-tot"><b>' + all + '</b></td>' +
+    dayTot.map(function(v) { return '<td class="dd">' + (v || "") + '</td>'; }).join("") + '</tr>';
+  var head = '<tr><th class="c-task">المهمة</th><th class="c-tot">إجمالي الشهر</th>' + days.map(function(d) {
+    return '<th class="' + (isFriday(mi.y, mi.m, d) ? "fri " : "") + (mi.isNow && d === mi.todayD ? "today" : "") + '">' + d + '</th>';
+  }).join("") + '</tr>';
+  var poss = duties.length * wd.length, pct = poss ? Math.min(100, Math.round(done / poss * 100)) : 0;
+  var kp = '<div class="krow" style="margin-bottom:14px">' + kpi("g", "عدد المهام", duties.length, "مهمة") + kpi("b", "إجمالي الإنجاز", all, "مرة هذا الشهر") +
+    kpi(pct >= 80 ? "g" : pct >= 50 ? "a" : "r", "نسبة الإنجاز", pct + "%", "الجمعة إجازة") + kpi("a", "أيام العمل لحد النهارده", wd.length, "يوم") + '</div>';
+  var badge = '<div style="font-size:13px;font-weight:700;color:#0B5E48;margin-bottom:10px;padding:8px 14px;background:#e8f5ee;border-radius:9px;border:1.5px solid #86efac">👤 ' + esc(uobj.fullname || TR.uname) + ' — ' + esc(roleName) + (TR.canEdit ? '' : ' <span style="color:#64748b;font-weight:600">(عرض فقط)</span>') + '</div>';
+  wrap.innerHTML = badge + kp + '<div class="dgw"><table class="dg"><thead>' + head + '</thead><tbody>' + rows + foot + '</tbody></table></div>';
+  var nw = wrap.querySelector(".dgw"); nw.scrollLeft = sl; nw.scrollTop = st;
 }
 
-function taskSafeKey(task) {
-  var h=0; for(var i=0;i<task.length;i++){h=Math.imul(31,h)+task.charCodeAt(i)|0;}
-  return "f"+Math.abs(h).toString(36);
-}
-
-async function saveTrackerCell(ym, uname, task, day, inp) {
-  var val = inp.value.trim();
-  var num = val===""?null:(val==="0"?0:1);
-  inp.classList.toggle("hv", num===1);
-  inp.value = num===null?"":num;
-  var docKey = ym+"_"+uname;
-  if (!TRACKER_DATA[docKey]) TRACKER_DATA[docKey]={};
-  if (!TRACKER_DATA[docKey][task]) TRACKER_DATA[docKey][task]={};
-  var tk = taskSafeKey(task);
-  var fieldPath = uname+"."+tk+".d"+day;
-  var upd = {};
-  if (num===null) {
-    delete TRACKER_DATA[docKey][task]["d"+day];
-    upd[fieldPath] = firebase.firestore.FieldValue.delete();
-  } else {
-    TRACKER_DATA[docKey][task]["d"+day] = num;
-    upd[fieldPath] = num;
-  }
-  try {
-    await db.collection("tracker").doc(ym).set(upd,{merge:true});
-  } catch(e) { toast("t-err","❌ خطأ: "+e.message); }
+function tgCell(td) {
+  if (!TR.canEdit || td.classList.contains("off")) return;
+  var i = +td.parentNode.dataset.i, d = +td.dataset.d, task = TR.duties[i]; if (task == null) return;
+  var tk = taskSafeKey(task), ym = TR.ym, un = TR.uname;
+  var month = TRACKER_DATA[ym] || (TRACKER_DATA[ym] = {});
+  var ud = month[un] || (month[un] = {}), row = ud[tk] || (ud[tk] = {});
+  var was = Number(row["d" + d]) === 1;
+  if (was) delete row["d" + d]; else row["d" + d] = 1;
+  drawTracker();
+  var patch = {}; patch[un] = {}; patch[un][tk] = {}; patch[un][tk]["d" + d] = was ? firebase.firestore.FieldValue.delete() : 1;
+  db.collection("tracker").doc(ym).set(patch, { merge: true }).catch(function(e) {
+    if (was) row["d" + d] = 1; else delete row["d" + d];
+    if (TR.ym === ym && TR.uname === un) drawTracker();
+    toast("t-err", "❌ لم يتم الحفظ: " + e.message);
+  });
 }
 
 // ═══════════════════════════════════════
@@ -1613,7 +1738,7 @@ function chatRoomId(user1, user2) {
 
 async function rChat() {
   if (!ALL_USERS.length) {
-    try { var us = await db.collection("sys_users").get(); ALL_USERS = us.docs.map(function(d){return d.data();}); } catch(e) {}
+    try { var us = await db.collection("users").get(); ALL_USERS = usersFromSnap(us); } catch(e) {}
   }
 
   var others = ALL_USERS.filter(function(u){ return u.status==="active" && u.username !== CU.username; });
@@ -1749,125 +1874,144 @@ function chatKeyDown(e) {
 // Unsubscribe chat when leaving section
 var _origGoSec = typeof goSec === "function" ? goSec : null;
 
-async function loadTrackerAll(ym) {
-  var parts = ym.split("-"), year=+parts[0], month=+parts[1];
-  var dim = new Date(year, month, 0).getDate();
-  var now2 = new Date();
-  var isNow = now2.getFullYear()===year && now2.getMonth()+1===month;
-  var todayD = now2.getDate();
-  var activeDays = isNow ? todayD : dim;
+// ═══════════════════════════════════════
+// تقارير الإنجاز التنفيذية — للأدمن والمدير المالي والـ CEO
+// ═══════════════════════════════════════
+var EX = { ym: "", noFri: true, res: null };
 
-  // Fetch all tracker data for this month
-  var allData = {};
-  try {
-    var snap = await db.collection("tracker").doc(ym).get();
-    allData = snap.exists ? snap.data() : {};
-  } catch(e) {}
-
-  var activeUsers = ALL_USERS.filter(function(u){ return u.status==="active"; });
-  var days = []; for(var i=1;i<=dim;i++) days.push(i);
-
-  // Overall KPIs
-  var grandDone=0, grandPoss=0;
-  var userSummaries = [];
-
-  activeUsers.forEach(function(u) {
-    var duties = JD[u.role]||[];
-    if (!duties.length) return;
-    var uData = allData[u.username]||{};
-    var uDone=0, uPoss=duties.length*activeDays;
-    duties.forEach(function(task){
-      var tk=taskSafeKey(task);
-      var rowData=uData[tk]||{};
-      for(var d=1;d<=activeDays;d++) uDone+=Number(rowData["d"+d])||0;
+function exCompute(ym, data, noFri) {
+  var mi = monthInfo(ym), wd = workDays(mi, noFri), wdSet = {}; wd.forEach(function(d) { wdSet[d] = 1; });
+  var users = ALL_USERS.filter(function(u) { return u.status === "active" && (JD[u.role] || []).length; });
+  var rows = [], agg = {}, dayTicks = [], dayPoss = [], d;
+  for (d = 0; d <= mi.dim; d++) { dayTicks.push(0); dayPoss.push(0); }
+  users.forEach(function(u) {
+    var duties = JD[u.role], ud = data[u.username] || {}, perDay = [], done = 0, all = 0;
+    for (d = 0; d <= mi.dim; d++) perDay.push(0);
+    duties.forEach(function(t) {
+      var row = ud[taskSafeKey(t)] || {}, td = 0;
+      for (d = 1; d <= mi.dim; d++) { if (Number(row["d" + d]) === 1) { perDay[d]++; all++; if (wdSet[d]) td++; } }
+      done += td;
+      var a = agg[t] || (agg[t] = { task: t, done: 0, poss: 0, who: [] });
+      a.done += td; a.poss += wd.length; a.who.push(u.fullname || u.username);
     });
-    grandDone+=uDone; grandPoss+=uPoss;
-    var pct=uPoss>0?Math.min(Math.round(uDone/uPoss*100),100):0;
-    userSummaries.push({u:u, duties:duties, uData:uData, done:uDone, poss:uPoss, pct:pct});
+    var poss = duties.length * wd.length;
+    var empty = wd.filter(function(x) { return perDay[x] === 0; }).length;
+    rows.push({ u: u, n: duties.length, perDay: perDay, done: done, poss: poss, all: all, pct: poss ? Math.min(100, Math.round(done / poss * 100)) : 0, empty: empty });
+    wd.forEach(function(x) { dayTicks[x] += perDay[x]; dayPoss[x] += duties.length; });
   });
-
-  var grandPct = grandPoss>0?Math.min(Math.round(grandDone/grandPoss*100),100):0;
-  var doneU=userSummaries.filter(function(r){return r.pct>=80;}).length;
-  var partU=userSummaries.filter(function(r){return r.pct>0&&r.pct<80;}).length;
-  var zeroU=userSummaries.filter(function(r){return r.pct===0;}).length;
-
-  var h = '<div class="krow" style="margin-bottom:16px">'
-    +kpi("g","منجزون",doneU,"موظف")+kpi("a","جزئي",partU,"موظف")
-    +kpi("r","لم يبدأ",zeroU,"موظف")+kpi(grandPct>=80?"g":grandPct>=50?"a":"r","إنجاز الشهر",grandPct+"%","")
-    +'</div>';
-
-  // Summary cards row
-  h += '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">';
-  userSummaries.sort(function(a,b){return b.pct-a.pct;}).forEach(function(row){
-    var pColor=row.pct>=80?"#1D9E75":row.pct>=50?"#EF9F27":"#E24B4A";
-    var pBg=row.pct>=80?"#dcfce7":row.pct>=50?"#fef9c3":"#fee2e2";
-    var ro=ROLES[row.u.role]||{l:row.u.role,av:"av-b"};
-    h += '<div style="background:#fff;border:1.5px solid #dde5f7;border-radius:12px;padding:12px 16px;min-width:160px;flex:1;border-top:3px solid '+pColor+'">';
-    h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">';
-    h += '<div class="av '+ro.av+'" style="width:32px;height:32px;font-size:11px">'+ini(esc(row.u.fullname||row.u.username))+'</div>';
-    h += '<div><div style="font-size:13px;font-weight:700">'+( esc(row.u.fullname||row.u.username)).split(' ')[0]+'</div>';
-    h += '<div style="font-size:11px;color:#64748b">'+ro.l+'</div></div></div>';
-    h += '<div style="height:6px;background:#f1f5f9;border-radius:3px;margin-bottom:6px;overflow:hidden"><div style="height:100%;width:'+row.pct+'%;background:'+pColor+';border-radius:3px"></div></div>';
-    h += '<div style="display:flex;justify-content:space-between;align-items:center">';
-    h += '<span style="font-size:11px;color:#64748b">'+row.done+'/'+row.poss+'</span>';
-    h += '<span style="font-size:18px;font-weight:800;color:'+pColor+'">'+row.pct+'%</span>';
-    h += '<span style="background:'+pBg+';color:'+pColor+';padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700">'+(row.pct>=80?"✅":row.pct>0?"⚡":"❌")+'</span>';
-    h += '</div></div>';
-  });
-  h += '</div>';
-
-  // Detailed tables per user (collapsible)
-  userSummaries.forEach(function(row) {
-    var pColor=row.pct>=80?"#1D9E75":row.pct>=50?"#EF9F27":"#E24B4A";
-    var ro=ROLES[row.u.role]||{l:row.u.role,av:"av-b"};
-    var uid = "tr-detail-"+row.u.username;
-    h += '<div style="margin-bottom:12px;border:1.5px solid #dde5f7;border-radius:12px;overflow:hidden">';
-    h += '<div onclick="toggleTrackerDetail(\''+uid+'\')" style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#f8faff;cursor:pointer;border-bottom:1px solid #dde5f7">';
-    h += '<div style="display:flex;align-items:center;gap:10px">';
-    h += '<div class="av '+ro.av+'" style="width:30px;height:30px;font-size:11px">'+ini(esc(row.u.fullname||row.u.username))+'</div>';
-    h += '<div><span style="font-size:13px;font-weight:700">'+( esc(row.u.fullname||row.u.username))+'</span> <span style="font-size:11px;color:#64748b">— '+ro.l+'</span></div>';
-    h += '</div>';
-    h += '<div style="display:flex;align-items:center;gap:10px"><span style="font-size:16px;font-weight:800;color:'+pColor+'">'+row.pct+'%</span>';
-    h += '<svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:#64748b" id="'+uid+'-ico"><path d="M7 10l5 5 5-5z"/></svg></div>';
-    h += '</div>';
-    // Detail table (hidden by default)
-    h += '<div id="'+uid+'" style="display:none;overflow-x:auto">';
-    h += '<table class="mtbl"><thead><tr><th class="tc" style="min-width:130px">المهمة</th>';
-    days.forEach(function(d){
-      var isT=isNow&&d===todayD;
-      var isFri=new Date(year,month-1,d).getDay()===5;
-      h+='<th style="font-size:9px;min-width:22px;'+(isT?"background:#e8f5ee;color:#0B5E48;":"")+(isFri?"color:#E24B4A;":"")+'">'+d+'</th>';
-    });
-    h+='<th style="background:#e8f5ee;font-size:10px;min-width:40px">مجموع</th><th style="background:#eef2ff;font-size:10px;min-width:35px">%</th></tr></thead><tbody>';
-    row.duties.forEach(function(task){
-      var tk=taskSafeKey(task);
-      var rowData=(row.uData[tk]||{});
-      var sum=0; for(var d=1;d<=activeDays;d++) sum+=Number(rowData["d"+d])||0;
-      var pct2=activeDays>0?Math.min(Math.round(sum/activeDays*100),100):0;
-      var pc=pct2>=80?"#0B5E48":pct2>=50?"#854F0B":"#A32D2D";
-      h+='<tr><td class="tn" style="font-size:11px">'+task+'</td>';
-      days.forEach(function(d){
-        var v=Number(rowData["d"+d]);
-        var isT=isNow&&d===todayD;
-        h+='<td style="text-align:center;font-size:11px;'+(isT?"background:#f0fdf4;":"")+'color:'+(v===1?"#0B5E48":v===0?"#E24B4A":"#94a3b8")+'">'+(v===1?"✓":v===0?"✗":"·")+'</td>';
-      });
-      h+='<td class="ts" style="color:'+pc+';font-size:11px">'+( sum||"—")+'</td><td style="text-align:center;font-size:10px;font-weight:700;color:'+pc+'">'+ pct2+'%</td></tr>';
-    });
-    h+='</tbody></table></div></div>';
-  });
-
-  if (!userSummaries.length) h += '<div class="empty">⚠️ لا يوجد موظفون لديهم مهام محددة</div>';
-  document.getElementById("tr-wrap").innerHTML = h;
+  var D = 0, P = 0; rows.forEach(function(r) { D += r.done; P += r.poss; });
+  var tasks = Object.keys(agg).map(function(k) { var a = agg[k]; a.pct = a.poss ? Math.min(100, Math.round(a.done / a.poss * 100)) : 0; return a; });
+  return { mi: mi, wd: wd, wdSet: wdSet, rows: rows, tasks: tasks, D: D, P: P, pct: P ? Math.min(100, Math.round(D / P * 100)) : 0, dayTicks: dayTicks, dayPoss: dayPoss, ym: ym };
 }
 
-function toggleTrackerDetail(uid) {
-  var el = document.getElementById(uid);
-  var ico = document.getElementById(uid+"-ico");
-  if (!el) return;
-  var isHidden = el.style.display==="none";
-  el.style.display = isHidden ? "block" : "none";
-  if (ico) ico.innerHTML = isHidden ? '<path d="M7 14l5-5 5 5z"/>' : '<path d="M7 10l5 5 5-5z"/>';
+async function rExec() {
+  var box = document.getElementById("s-exec");
+  if (!can("viewExec")) { box.innerHTML = '<div class="empty">⛔ ليس لديك صلاحية</div>'; return; }
+  box.innerHTML = '<div class="empty">⏳ جاري التحميل...</div>';
+  if (!ALL_USERS.length) await loadUsersNow();
+  if (!Object.keys(JD).length) await loadConfig();
+  if (!EX.ym) EX.ym = ymOf(new Date());
+  var h = '<div class="pg-h">تقارير الإنجاز</div><div class="pg-s">متابعة تنفيذ المهام اليومية لكل الموظفين</div>';
+  h += '<div class="noprint" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">';
+  h += '<select class="msel" id="ex-month" onchange="exChange()">' + monthOptions(EX.ym) + '</select>';
+  h += '<label style="font-size:12px;font-weight:600;color:#475569;display:flex;align-items:center;gap:5px"><input type="checkbox" id="ex-fri" ' + (EX.noFri ? "checked" : "") + ' onchange="exChange()"/> استبعاد الجمعة (إجازة)</label>';
+  h += '<button class="ab ab-b" onclick="exCsv()">⬇ تصدير Excel (CSV)</button><button class="ab ab-g" onclick="window.print()">🖨️ طباعة</button></div>';
+  h += '<div id="ex-wrap"><div class="empty">⏳</div></div>';
+  box.innerHTML = h;
+  await drawExec();
 }
+function exChange() { EX.ym = document.getElementById("ex-month").value; EX.noFri = document.getElementById("ex-fri").checked; drawExec(); }
+
+function heat(c, n) { if (!c) return ""; var a = Math.min(1, c / Math.max(1, n)); return "background:rgba(29,158,117," + (0.18 + 0.72 * a).toFixed(2) + ");color:" + (a > .55 ? "#fff" : "#0B5E48"); }
+
+async function drawExec() {
+  var wrap = document.getElementById("ex-wrap"); if (!wrap) return;
+  var ym = EX.ym, mi0 = monthInfo(ym), prevYm = ymOf(new Date(mi0.y, mi0.m - 2, 1)), cur = {}, prv = {};
+  try { cur = await getTrackerMonth(ym, true); } catch (e) { wrap.innerHTML = '<div class="empty">❌ تعذّر التحميل: ' + esc(e.message) + '</div>'; return; }
+  try { prv = await getTrackerMonth(prevYm, false); } catch (e) {}
+  var R = exCompute(ym, cur, EX.noFri), Pv = exCompute(prevYm, prv, EX.noFri); EX.res = R;
+  var mi = R.mi;
+  if (!R.rows.length) { wrap.innerHTML = '<div class="empty">⚠️ لا يوجد موظفون لديهم مهام محددة — أضف المهام من صفحة الوظائف</div>'; return; }
+  var sorted = R.rows.slice().sort(function(a, b) { return b.pct - a.pct; });
+  var best = sorted[0], weakT = R.tasks.slice().sort(function(a, b) { return a.pct - b.pct; })[0];
+  var delta = Pv.D > 0 ? R.pct - Pv.pct : null;
+  var dTxt = delta == null ? "لا توجد بيانات للشهر السابق" : (delta > 0 ? "▲ " : delta < 0 ? "▼ " : "= ") + Math.abs(delta) + " نقطة عن الشهر السابق";
+  var h = '<div class="krow" style="margin-bottom:14px">' +
+    kpi(R.pct >= 80 ? "g" : R.pct >= 50 ? "a" : "r", "نسبة الإنجاز العامة", R.pct + "%", dTxt) +
+    kpi("b", "إجمالي ما تم تنفيذه", R.D, "من " + R.P + " مطلوب") +
+    kpi("g", "الأفضل أداءً", esc((best.u.fullname || best.u.username).split(" ")[0]), best.pct + "%") +
+    kpi("r", "أضعف مهمة", esc(weakT ? weakT.task : "—"), weakT ? weakT.pct + "%" : "") + '</div>';
+  if (mi.isNow) {
+    var todayWork = !(EX.noFri && isFriday(mi.y, mi.m, mi.todayD));
+    var miss = todayWork ? R.rows.filter(function(r) { return r.perDay[mi.todayD] === 0; }) : [];
+    h += miss.length ? '<div class="warn-box">⏰ لم يسجّلوا أي مهمة النهارده (' + miss.length + '): ' + miss.map(function(r) { return esc(r.u.fullname || r.u.username); }).join("، ") + '</div>'
+                     : (todayWork ? '<div class="warn-box" style="background:#dcfce7;border-color:#86efac;color:#15803d">✅ كل الموظفين سجّلوا إنجاز النهارده</div>' : '');
+  }
+  h += '<div class="charts-row"><div class="cbox"><div class="ct">نسبة الإنجاز اليومية (كل الموظفين)</div><div style="position:relative;height:220px"><canvas id="ex-c1"></canvas></div></div>' +
+       '<div class="cbox"><div class="ct">ترتيب الموظفين (%)</div><div style="position:relative;height:' + Math.max(180, R.rows.length * 34 + 40) + 'px"><canvas id="ex-c2"></canvas></div></div></div>';
+
+  // الجدول اليومي لكل الموظفين
+  var days = []; for (var d = 1; d <= mi.dim; d++) days.push(d);
+  var head = '<tr><th class="c-task">الموظف</th><th class="c-tot">الإجمالي</th><th class="c-x">%</th><th class="c-x">أيام بلا تسجيل</th>' + days.map(function(x) { return '<th class="' + (isFriday(mi.y, mi.m, x) ? "fri" : "") + '">' + x + '</th>'; }).join("") + '</tr>';
+  var body = sorted.map(function(r) {
+    var pc = r.pct >= 80 ? "#0B5E48" : r.pct >= 50 ? "#854F0B" : "#A32D2D";
+    return '<tr><td class="c-task" title="' + esc(r.u.fullname || r.u.username) + '">' + esc(r.u.fullname || r.u.username) + '<small style="display:block;color:#94a3b8;font-weight:500">' + esc((ROLES[r.u.role] || {}).l || r.u.role) + '</small></td>' +
+      '<td class="c-tot"><b>' + r.all + '</b></td><td class="c-x" style="color:' + pc + ';font-weight:800">' + r.pct + '%</td><td class="c-x" style="color:' + (r.empty ? "#A32D2D" : "#94a3b8") + '">' + r.empty + '</td>' +
+      days.map(function(x) {
+        var c = r.perDay[x], work = R.wdSet[x], st = c ? heat(c, r.n) : (work ? "background:#fee2e2" : "");
+        return '<td class="dd" style="cursor:default;' + st + '">' + (c || "") + '</td>';
+      }).join("") + '</tr>';
+  }).join("");
+  var totAll = R.rows.reduce(function(a, r) { return a + r.all; }, 0);
+  var foot = '<tr class="ft"><td class="c-task">إجمالي اليوم</td><td class="c-tot"><b>' + totAll + '</b></td><td class="c-x">' + R.pct + '%</td><td class="c-x"></td>' +
+    days.map(function(x) { var s = R.rows.reduce(function(a, r) { return a + r.perDay[x]; }, 0); return '<td class="dd">' + (s || "") + '</td>'; }).join("") + '</tr>';
+  h += '<div class="tw" style="margin-bottom:16px"><div class="tw-h"><h3>📅 الجدول اليومي — عدد المهام المنفذة لكل موظف</h3><span style="font-size:11px;color:#64748b">الأحمر = يوم عمل بلا تسجيل</span></div>' +
+       '<div class="dgw" style="border:none;border-radius:0"><table class="dg"><thead>' + head + '</thead><tbody>' + body + foot + '</tbody></table></div></div>';
+
+  // المهام
+  var tsorted = R.tasks.slice().sort(function(a, b) { return a.pct - b.pct; });
+  h += '<div class="tw"><div class="tw-h"><h3>📋 تنفيذ المهام (الأضعف أولاً)</h3></div><div style="overflow-x:auto"><table class="mtbl"><thead><tr><th class="tc" style="min-width:200px">المهمة</th><th>المنفّذون</th><th>تم / مطلوب</th><th style="min-width:140px">%</th></tr></thead><tbody>' +
+    tsorted.map(function(t) {
+      var c = t.pct >= 80 ? "#1D9E75" : t.pct >= 50 ? "#EF9F27" : "#E24B4A";
+      return '<tr><td class="tn">' + esc(t.task) + '</td><td style="font-size:11px;color:#64748b">' + esc(t.who.join("، ")) + '</td><td style="text-align:center">' + t.done + ' / ' + t.poss + '</td>' +
+        '<td><div style="display:flex;align-items:center;gap:6px"><div style="flex:1;height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden"><div style="height:100%;width:' + t.pct + '%;background:' + c + '"></div></div><b style="font-size:12px;color:' + c + '">' + t.pct + '%</b></div></td></tr>';
+    }).join("") + '</tbody></table></div></div>';
+  wrap.innerHTML = h;
+
+  if (window.Chart) {
+    var lab = [], vals = [];
+    for (d = 1; d <= mi.activeDays; d++) { lab.push(d); vals.push(R.wdSet[d] && R.dayPoss[d] ? Math.round(R.dayTicks[d] / R.dayPoss[d] * 100) : null); }
+    if (charts.ex1) charts.ex1.destroy();
+    charts.ex1 = new Chart(document.getElementById("ex-c1"), { type: "line", data: { labels: lab, datasets: [{ data: vals, borderColor: "#1D9E75", backgroundColor: "rgba(29,158,117,.12)", fill: true, tension: .3, spanGaps: true, pointRadius: 3 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, ticks: { callback: function(v) { return v + "%"; } } }, x: { grid: { display: false } } } } });
+    if (charts.ex2) charts.ex2.destroy();
+    charts.ex2 = new Chart(document.getElementById("ex-c2"), { type: "bar", data: { labels: sorted.map(function(r) { return r.u.fullname || r.u.username; }), datasets: [{ data: sorted.map(function(r) { return r.pct; }), backgroundColor: sorted.map(function(r) { return r.pct >= 80 ? "#1D9E75" : r.pct >= 50 ? "#EF9F27" : "#E24B4A"; }), borderRadius: 5 }] },
+      options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { max: 100, ticks: { callback: function(v) { return v + "%"; } } }, y: { grid: { display: false } } } } });
+  }
+}
+
+function exCsv() {
+  var R = EX.res; if (!R) return;
+  var q = function(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; };
+  var days = []; for (var d = 1; d <= R.mi.dim; d++) days.push(d);
+  var lines = [["الموظف", "الوظيفة", "منفذ", "المطلوب", "النسبة %", "أيام بلا تسجيل"].concat(days).map(q).join(",")];
+  R.rows.slice().sort(function(a, b) { return b.pct - a.pct; }).forEach(function(r) {
+    lines.push([r.u.fullname || r.u.username, (ROLES[r.u.role] || {}).l || r.u.role, r.done, r.poss, r.pct, r.empty].concat(days.map(function(x) { return r.perDay[x] || ""; })).map(q).join(","));
+  });
+  lines.push("");
+  lines.push(["المهمة", "المنفذون", "منفذ", "المطلوب", "النسبة %"].map(q).join(","));
+  R.tasks.slice().sort(function(a, b) { return a.pct - b.pct; }).forEach(function(t) { lines.push([t.task, t.who.join(" - "), t.done, t.poss, t.pct].map(q).join(",")); });
+  var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "تقرير_الإنجاز_" + R.ym + ".csv";
+  document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+// ═══════ PWA ═══════
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", function() { navigator.serviceWorker.register("sw.js").catch(function(e) { console.warn("SW", e); }); });
+}
+document.getElementById("inp-p").addEventListener("keydown", function(e) { if (e.key === "Enter") doLogin(); });
+document.getElementById("su-p").addEventListener("keydown", function(e) { if (e.key === "Enter") doSetup(); });
 </script>
 </body>
 </html>
