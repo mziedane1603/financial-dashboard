@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام الإدارة المالية v15</title>
+<title>نظام الإدارة المالية v15.1</title>
 <meta name="theme-color" content="#0B5E48">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1319,6 +1319,10 @@ function rUsers() {
   h += '<button class="btn-main" onclick="createUser()">انشاء</button>';
   h += '<span class="ok-l" id="nu-ok"></span><span class="err-l" id="nu-err"></span></div></div>';
 
+  if (can("viewFinancial")) {
+    h += '<div class="fb" style="margin-top:14px"><h3>💾 نسخة احتياطية</h3><div style="font-size:12px;color:#64748b;margin-bottom:10px">تنزيل كل البيانات (الخطة المالية، المهام، الوظائف، سجل الإنجاز، الدردشة، المستخدمين) في ملف JSON. احتفظ بنسخة كل أسبوع في مكان آمن — الملف فيه بيانات الشركة.</div>';
+    h += '<button class="btn-main" id="bk-btn" onclick="exportBackup()">⬇ تنزيل نسخة احتياطية</button> <span class="ok-l" id="bk-msg"></span></div>';
+  }
   if (!ALL_USERS.length) {
     h += '<div class="empty">لا يوجد مستخدمون بعد</div>';
   } else {
@@ -2004,6 +2008,43 @@ function exCsv() {
   var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "تقرير_الإنجاز_" + R.ym + ".csv";
   document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+// ═══════ نسخة احتياطية (JSON) ═══════
+function bkClean(v) {
+  if (v && typeof v.toDate === "function") return v.toDate().toISOString();
+  if (Array.isArray(v)) return v.map(bkClean);
+  if (v && typeof v === "object") { var o = {}; Object.keys(v).forEach(function(k) { o[k] = bkClean(v[k]); }); return o; }
+  return v;
+}
+async function exportBackup() {
+  var btn = document.getElementById("bk-btn"), msg = document.getElementById("bk-msg");
+  btn.disabled = true; msg.textContent = "جاري التجميع..."; msg.className = "ok-l";
+  var out = { app: "financial-system", version: "v15", project: firebaseConfig.projectId, exportedAt: new Date().toISOString(), exportedBy: CU.username, data: {}, errors: {} };
+  var cols = ["users", "tasks", "plans", "config", "tracker"];
+  try {
+    for (var i = 0; i < cols.length; i++) {
+      try {
+        var sn = await db.collection(cols[i]).get(); out.data[cols[i]] = {};
+        sn.docs.forEach(function(d) { out.data[cols[i]][d.id] = bkClean(d.data()); });
+      } catch (e) { out.errors[cols[i]] = e.code || e.message; }
+    }
+    try {
+      var rooms = await db.collection("chat").get(); out.data.chat = {};
+      for (var r = 0; r < rooms.docs.length; r++) {
+        var rd = rooms.docs[r], ms = await db.collection("chat").doc(rd.id).collection("msgs").get();
+        out.data.chat[rd.id] = { room: bkClean(rd.data()), msgs: ms.docs.map(function(m) { return Object.assign({ _id: m.id }, bkClean(m.data())); }) };
+      }
+    } catch (e) { out.errors.chat = e.code || e.message; }
+    var blob = new Blob([JSON.stringify(out, null, 1)], { type: "application/json" });
+    var a = document.createElement("a"), d0 = new Date(), ds = d0.getFullYear() + "-" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0");
+    a.href = URL.createObjectURL(blob); a.download = "نسخة_النظام_المالي_" + ds + ".json";
+    document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    var n = Object.keys(out.errors).length;
+    msg.textContent = n ? "تم التنزيل، لكن فيه أقسام لم تُقرأ: " + Object.keys(out.errors).join("، ") : "✅ تم تنزيل النسخة";
+    msg.className = n ? "err-l" : "ok-l";
+  } catch (e) { msg.textContent = "❌ " + e.message; msg.className = "err-l"; }
+  btn.disabled = false;
 }
 
 // ═══════ PWA ═══════

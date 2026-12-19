@@ -1,5 +1,5 @@
 rules_version = '2';
-// النظام المالي v15 — مشروع financial-dashboard-7621e
+// النظام المالي v15.1 — مشروع financial-dashboard-7621e
 // الدخول بـ Firebase Authentication. كل مستخدم له مستند users/{uid} فيه role وstatus وpermissions.
 // ترتيب النشر: 1) فعّل Email/Password في Authentication  2) انشر index.html  3) انشر القواعد دي  4) افتح التطبيق وأنشئ المدير الأول.
 service cloud.firestore {
@@ -78,8 +78,8 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // الدردشة: الغرفة اسمها "userA__userB" — بس الطرفين يقروا ويكتبوا
-    function inRoom(room) { return isActive() && me() in room.split('__'); }
+    // الدردشة: الغرفة العامة "general" لكل المستخدمين الفعّالين، والخاصة "userA__userB" للطرفين بس
+    function inRoom(room) { return isActive() && (room == 'general' || me() in room.split('__')); }
     match /chat/{room} {
       allow read: if inRoom(room);
       allow write: if inRoom(room) && request.resource.data.get('lastFrom', me()) == me();
