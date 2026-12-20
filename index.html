@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام الإدارة المالية v15.2</title>
+<title>نظام الإدارة المالية v15.3</title>
 <meta name="theme-color" content="#0B5E48">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -877,9 +877,10 @@ var BZ_CFG = {
 var BZ_META = {
   sales: { t:"الفواتير والمردودات", ic:"🧾", who:"تطبيق الفواتير (سجلّ)" },
   fleet: { t:"السيارات", ic:"🚗", who:"نظام السيارات" },
-  crm:   { t:"الزيارات", ic:"📋", who:"نظام الزيارات (CRM)" }
+  crm:   { t:"الزيارات", ic:"📋", who:"نظام الزيارات (CRM)" },
+  city:  { t:"مبيعات المدن مقابل الأهداف", ic:"🏙️", who:"نظام الزيارات (CRM)" }
 };
-var BZ = { sales:{s:"idle"}, fleet:{s:"idle"}, crm:{s:"idle"} };   // s: idle | need | busy | ready | err
+var BZ = { sales:{s:"idle"}, fleet:{s:"idle"}, crm:{s:"idle"}, city:{s:"idle"} };   // s: idle | need | busy | ready | err
 function bzApp(k) { try { return firebase.app("bz_" + k); } catch (e) { return firebase.initializeApp(BZ_CFG[k], "bz_" + k); } }
 function bzIso(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); }
 function bzNum(x) { var n = Number(x); return isFinite(n) ? n : 0; }
@@ -894,9 +895,9 @@ async function bzLoad(k, force) {
   if (!force && BZ[k].s === "ready" && Date.now() - BZ[k].at < 10 * 60 * 1000) return;
   BZ[k].s = "busy"; bzRender();
   try {
-    var user = await bzUser(k);
+    var ak = k === "city" ? "crm" : k, user = await bzUser(ak);
     if (!user) { BZ[k] = { s:"need" }; bzRender(); return; }
-    var fs = bzApp(k).firestore(), data;
+    var fs = bzApp(ak).firestore(), data;
     var today = new Date(), mo = bzIso(today).slice(0, 7), from = mo + "-01";
     if (k === "sales") {
       var d6 = new Date(); d6.setDate(1); d6.setMonth(d6.getMonth() - 5);
@@ -905,6 +906,9 @@ async function bzLoad(k, force) {
     } else if (k === "fleet") {
       var r2 = await Promise.all([fs.collection("fleet_vehicles").get(), fs.collection("fleet_expenses").where("date", ">=", from).get(), fs.collection("fleet_expenseTypes").get().catch(function() { return null; })]);
       data = bzFleet(r2[0].docs.map(function(x) { return x.data(); }), r2[1].docs.map(function(x) { return x.data(); }), r2[2] ? r2[2].docs.map(function(x) { return x.data(); }) : []);
+    } else if (k === "city") {
+      var r4 = await fs.collection("citySales").where("date", ">=", from).get();
+      data = bzCity(r4.docs.map(function(x) { return x.data(); }));
     } else {
       var r3 = await Promise.all([fs.collection("visits").where("date", ">=", from).get(), fs.collection("plannedVisits").where("date", ">=", from).get().catch(function() { return { docs:[] }; }), fs.collection("reps").get().catch(function() { return { docs:[] }; })]);
       data = bzCrm(r3[0].docs.map(function(x) { return x.data(); }), r3[1].docs.map(function(x) { return x.data(); }), r3[2].docs.map(function(x) { var o = x.data(); o.id = x.id; return o; }), bzIso(today));
@@ -914,27 +918,37 @@ async function bzLoad(k, force) {
   bzRender();
 }
 function bzSales(inv, ret, mo) {
-  var months = [], i;
-  for (i = 5; i >= 0; i--) { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(bzIso(d).slice(0, 7)); }
-  var sum = function(a, m) { return a.filter(function(r) { return String(r.date || "").slice(0, 7) === m; }).reduce(function(s, r) { return s + bzNum(r.total); }, 0); };
-  var mi = inv.filter(function(r) { return String(r.date || "").slice(0, 7) === mo; }), mr = ret.filter(function(r) { return String(r.date || "").slice(0, 7) === mo; });
-  var total = mi.reduce(function(s, r) { return s + bzNum(r.total); }, 0), rt = mr.reduce(function(s, r) { return s + bzNum(r.total); }, 0), g = {};
-  mi.forEach(function(r) { var c = String(r.city || "غير محدد").trim(); g[c] = (g[c] || 0) + bzNum(r.total); });
-  var cities = Object.keys(g).map(function(c) { return { n:c, v:g[c] }; }).sort(function(a, b) { return b.v - a.v; }).slice(0, 6);
-  return { total:total, count:mi.length, rt:rt, rpct:total ? rt / total * 100 : 0, months:months, trend:months.map(function(m) { return sum(inv, m); }), cities:cities };
+  var inM = function(r) { return String(r.date || "").slice(0, 7) === mo; };
+  var mi = inv.filter(inM), mr = ret.filter(inM);
+  var total = mi.reduce(function(s, r) { return s + bzNum(r.total); }, 0), rt = mr.reduce(function(s, r) { return s + bzNum(r.total); }, 0);
+  var grp = function(f) { var g = {}; mi.forEach(function(r) { var c = String(r[f] || "غير محدد").trim() || "غير محدد"; if (!g[c]) g[c] = { n:c, v:0, c:0 }; g[c].v += bzNum(r.total); g[c].c++; }); return Object.keys(g).map(function(c) { return g[c]; }).sort(function(a, b) { return b.v - a.v; }); };
+  var closed = mi.filter(function(r) { return r.closed; }).length;
+  return { total:total, count:mi.length, avg:mi.length ? total / mi.length : 0, rt:rt, rcount:mr.length, rpct:total ? rt / total * 100 : 0, closed:closed, open:mi.length - closed, dist:grp("distributor"), ctrl:grp("control") };
 }
 function bzFleet(vs, exps, types) {
   var tn = {}; types.forEach(function(t) { tn[t.id] = String(t.name || ""); });
-  var cat = function(e) { var n = tn[e.expenseTypeId] || e.typeName || ""; return /وقود|بنزين|سولار|بنزين/.test(n) ? "وقود" : /صيان|زيت|اصلاح|إصلاح|اطار|إطار|فرامل|قطع/.test(n) ? "صيانة" : "أخرى"; };
+  var cat = function(e) { var n = tn[e.expenseTypeId] || e.typeName || ""; return /وقود|بنزين|سولار/.test(n) ? "وقود" : /صيان|زيت|اصلاح|إصلاح|اطار|إطار|فرامل|قطع/.test(n) ? "صيانة" : "أخرى"; };
   var by = { "وقود":0, "صيانة":0, "أخرى":0 };
   exps.forEach(function(e) { by[cat(e)] += bzNum(e.amount); });
   var total = exps.reduce(function(s, e) { return s + bzNum(e.amount); }, 0);
-  return { cars:vs.filter(function(v) { return !v.archived; }).length, total:total, by:by, count:exps.length, typed:types.length > 0 };
+  return { cars:vs.filter(function(v) { return !v.archived; }).length, total:total, count:exps.length, typed:types.length > 0, rows:Object.keys(by).map(function(k) { return { n:k, v:by[k] }; }) };
+}
+function bzCity(rows) {
+  var by = {}, last = "";
+  rows.forEach(function(r) { var d = String(r.date || "").slice(0, 10); if (d > last) last = d; });
+  rows.filter(function(r) { return String(r.date || "").slice(0, 10) === last; }).forEach(function(r) {
+    var c = String(r.city || "").replace(/\s+/g, " ").trim() || "غير محدد";
+    if (!by[c]) by[c] = { n:c, v:0, t:0 };
+    by[c].v += bzNum(r.netSales); by[c].t += bzNum(r.salesTarget);
+  });
+  var list = Object.keys(by).map(function(c) { return by[c]; }).sort(function(a, b) { return b.v - a.v; });
+  var tv = list.reduce(function(s, x) { return s + x.v; }, 0), tt = list.reduce(function(s, x) { return s + x.t; }, 0);
+  return { date:last, list:list, tv:tv, tt:tt, pct:tt ? tv / tt * 100 : null };
 }
 function bzCrm(visits, planned, reps, today) {
   var nm = {}; reps.forEach(function(r) { nm[r.id] = r.name || r.id; });
   var by = {}; visits.forEach(function(v) { by[v.repId] = (by[v.repId] || 0) + 1; });
-  var top = Object.keys(by).map(function(id) { return { n:nm[id] || id, v:by[id] }; }).sort(function(a, b) { return b.v - a.v; }).slice(0, 6);
+  var top = Object.keys(by).map(function(id) { return { n:nm[id] || id, v:by[id] }; }).sort(function(a, b) { return b.v - a.v; }).slice(0, 8);
   var pl = planned.filter(function(p) { return p.date <= today; }), seen = {};
   visits.forEach(function(v) { seen[v.repId + "|" + v.date + "|" + v.customerCode] = 1; });
   var done = pl.filter(function(p) { return seen[p.repId + "|" + p.date + "|" + p.customerCode]; }).length;
@@ -953,48 +967,61 @@ async function bzLogin(k) {
       email = m.data().email;
     }
     await app.auth().signInWithEmailAndPassword(email, p);
-    BZ[k] = { s:"idle" }; await bzLoad(k, true);
+    BZ[k] = { s:"idle" }; await bzLoad(k, true); if (k === "crm") bzLoad("city", true);
   } catch (e) {
     var c = (e && e.code) || "";
     BZ[k] = { s:"need", err:(c === "bad" || c.indexOf("auth/") === 0) ? "بيانات الدخول غلط" : "تعذّر الربط (" + (c || "خطأ") + ")" };
     bzRender();
   }
 }
-async function bzUnlink(k) { try { await bzApp(k).auth().signOut(); } catch (e) {} BZ[k] = { s:"need" }; bzRender(); }
+async function bzUnlink(k) { try { await bzApp(k).auth().signOut(); } catch (e) {} BZ[k] = { s:"need" }; if (k === "crm") BZ.city = { s:"need" }; bzRender(); }
 function bzSlot() { return can("viewExec") || can("viewFinancial") ? '<div class="pg-h" style="margin-top:6px;font-size:15px">ملخص الأعمال (الشهر الحالي)</div><div id="bizBox"></div>' : ""; }
-function bzInit() { if (!document.getElementById("bizBox")) return; ["sales", "fleet", "crm"].forEach(function(k) { if (BZ[k].s === "idle") bzLoad(k, false); }); bzRender(); }
+function bzInit() { if (!document.getElementById("bizBox")) return; ["sales", "fleet", "crm", "city"].forEach(function(k) { if (BZ[k].s === "idle") bzLoad(k, false); }); bzRender(); }
+function bzBars(rows, color, fmtv, sub) {
+  if (!rows.length) return '<div class="cm">مفيش بيانات</div>';
+  var mx = Math.max.apply(null, rows.map(function(r) { return r.v; }).concat([1]));
+  return rows.map(function(r) {
+    return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px"><b>' + esc(r.n) + '</b><span>' + fmtv(r) + '</span></div>' +
+      '<div style="background:#eef2f9;height:9px;border-radius:6px;margin-top:3px"><div style="height:9px;border-radius:6px;background:' + color + ';width:' + Math.max(2, Math.round(r.v / mx * 100)) + '%"></div></div>' + (sub ? '<div class="cm">' + sub(r) + '</div>' : '') + '</div>';
+  }).join("");
+}
+function bzSec(t) { return '<div style="font-weight:800;font-size:13px;color:#0B5E48;margin:12px 0 2px">' + t + '</div>'; }
 function bzCard(k) {
-  var M = BZ[k] ? BZ_META[k] : null, S = BZ[k], head = '<div class="ct" style="display:flex;justify-content:space-between;align-items:center"><span>' + M.ic + " " + M.t + '</span>' +
-    (S.s === "ready" ? '<span><button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzLoad(\'' + k + '\',true)">🔄</button> <button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzUnlink(\'' + k + '\')">فك الربط</button></span>' : "") + "</div>";
-  if (S.s === "busy" || S.s === "idle") return '<div class="cbox">' + head + '<div class="cm">⏳ بحمّل…</div></div>';
+  var M = BZ_META[k], S = BZ[k], head = '<div class="ct" style="display:flex;justify-content:space-between;align-items:center"><span>' + M.ic + " " + M.t + '</span>' +
+    (S.s === "ready" && k !== "city" ? '<span><button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzLoad(\'' + k + '\',true);if(\'' + k + '\'===\'crm\')bzLoad(\'city\',true)">🔄</button> <button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzUnlink(\'' + k + '\')">فك الربط</button></span>' : "") + "</div>";
+  if (k === "city" && S.s !== "ready" && S.s !== "err" && BZ.crm.s !== "ready") return '<div class="cbox full">' + head + '<div class="cm">اربط حساب الزيارات (CRM) من الكارت اللي جنبه وهيظهر هنا تلقائي.</div></div>';
+  if (S.s === "busy" || S.s === "idle") return '<div class="cbox' + (k === "city" ? " full" : "") + '">' + head + '<div class="cm">⏳ بحمّل…</div></div>';
   if (S.s === "need") return '<div class="cbox">' + head + '<div class="cm" style="margin-bottom:8px">اربط حساب ' + M.who + ' (قراءة بس). بيتحفظ على الجهاز ده بس.</div>' + (S.err ? '<div class="cm" style="color:#A32D2D;margin-bottom:6px">' + esc(S.err) + "</div>" : "") +
     '<input id="bz_u_' + k + '" placeholder="اسم المستخدم" autocomplete="off" style="width:100%;margin-bottom:6px"><input id="bz_p_' + k + '" type="password" placeholder="كلمة المرور" autocomplete="off" style="width:100%;margin-bottom:6px"><button class="btn-main" onclick="bzLogin(\'' + k + '\')">🔗 ربط</button></div>';
-  if (S.s === "err") return '<div class="cbox">' + head + '<div class="cm">تعذّر التحميل (' + esc(S.err) + '). ممكن الحساب مالوش صلاحية قراءة.</div><button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzLoad(\'' + k + '\',true)">إعادة المحاولة</button> <button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzUnlink(\'' + k + '\')">فك الربط</button></div>';
-  var d = S.data, kp = "";
-  if (k === "sales") kp = kpi("g", "مبيعات الشهر", bzShort(d.total), d.count + " فاتورة") + kpi("r", "المرتجع", bzShort(d.rt), d.rpct.toFixed(1) + "%");
-  if (k === "fleet") kp = kpi("b", "مصاريف الشهر", bzShort(d.total), d.count + " بند") + kpi("a", "عدد العربيات", d.cars, "");
-  if (k === "crm") kp = kpi("g", "زيارات الشهر", fmt(d.count), "") + kpi("b", "نسبة تنفيذ الخطة", d.pct == null ? "—" : Math.round(d.pct) + "%", d.pct == null ? "مفيش خطة" : d.done + " من " + d.planned);
-  return '<div class="cbox">' + head + '<div class="krow" style="margin-bottom:8px">' + kp + '</div><div style="position:relative;height:190px"><canvas id="bzc_' + k + '"></canvas></div>' +
-    (k === "fleet" && !d.typed ? '<div class="cm">تقسيم وقود/صيانة محتاج صلاحية قراءة أنواع المصروفات.</div>' : "") + "</div>";
+  if (S.s === "err") return '<div class="cbox' + (k === "city" ? " full" : "") + '">' + head + '<div class="cm">تعذّر التحميل (' + esc(S.err) + '). ممكن الحساب مالوش صلاحية قراءة.</div><button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzLoad(\'' + k + '\',true)">إعادة المحاولة</button></div>';
+  var d = S.data, h = "";
+  if (k === "sales") {
+    h = '<div class="krow" style="margin-bottom:6px">' + kpi("g", "مبيعات الشهر", fmt(Math.round(d.total)), d.count + " فاتورة · متوسط " + fmt(Math.round(d.avg))) + kpi("r", "المرتجع", fmt(Math.round(d.rt)), d.rcount + " مردود · " + d.rpct.toFixed(1) + "%") + '</div>' +
+      '<div class="cm" style="margin-bottom:4px">فواتير مقفولة: <b>' + d.closed + '</b> · مفتوحة: <b>' + d.open + '</b></div>' +
+      bzSec("حسب الموزع") + bzBars(d.dist, "#1D9E75", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }, function(r) { return r.c + " فاتورة"; }) +
+      bzSec("حسب الكنترول") + bzBars(d.ctrl, "#378ADD", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }, function(r) { return r.c + " فاتورة"; });
+  } else if (k === "fleet") {
+    h = '<div class="krow" style="margin-bottom:6px">' + kpi("b", "مصاريف الشهر", fmt(Math.round(d.total)), d.count + " بند") + kpi("a", "عدد العربيات", d.cars, "") + "</div>" + bzSec("حسب النوع") +
+      bzBars(d.rows, "#EF9F27", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }) + (d.typed ? "" : '<div class="cm">تقسيم وقود/صيانة محتاج صلاحية قراءة أنواع المصروفات.</div>');
+  } else if (k === "crm") {
+    h = '<div class="krow" style="margin-bottom:6px">' + kpi("g", "زيارات الشهر", fmt(d.count), "") + kpi("b", "نسبة تنفيذ الخطة", d.pct == null ? "—" : Math.round(d.pct) + "%", d.pct == null ? "مفيش خطة" : d.done + " من " + d.planned) + "</div>" + bzSec("الزيارات حسب المندوب") +
+      bzBars(d.top.map(function(x) { return { n:x.n, v:x.v }; }), "#378ADD", function(r) { return fmt(r.v) + " زيارة"; });
+  } else {
+    var pc = function(v, t) { return t ? Math.round(v / t * 100) : null; };
+    h = '<div class="krow" style="margin-bottom:6px">' + kpi("g", "صافي المبيعات", fmt(Math.round(d.tv)), d.date ? "حتى " + d.date : "") + kpi("b", "الهدف", d.tt ? fmt(Math.round(d.tt)) : "—", "") + kpi(d.pct == null ? "a" : d.pct >= 100 ? "g" : d.pct >= 60 ? "a" : "r", "نسبة التحقيق", d.pct == null ? "—" : Math.round(d.pct) + "%", "") + "</div>" +
+      (d.list.length ? '<div class="tw"><table><thead><tr><th>المدينة</th><th>المبيعات</th><th>الهدف</th><th>التحقيق</th></tr></thead><tbody>' + d.list.map(function(x) {
+        var p = pc(x.v, x.t), col = p == null ? "#9AA7BD" : p >= 100 ? "#1D9E75" : p >= 60 ? "#EF9F27" : "#E24B4A";
+        return "<tr><td><b>" + esc(x.n) + "</b></td><td>" + fmt(Math.round(x.v)) + "</td><td>" + (x.t ? fmt(Math.round(x.t)) : "—") + '</td><td style="min-width:110px"><b style="color:' + col + '">' + (p == null ? "—" : p + "%") + '</b><div style="background:#eef2f9;height:7px;border-radius:5px;margin-top:3px"><div style="height:7px;border-radius:5px;background:' + col + ";width:" + Math.min(100, p || 0) + '%"></div></div></td></tr>';
+      }).join("") + "</tbody></table></div>" : '<div class="cm">مفيش بيانات مبيعات مدن للشهر ده.</div>');
+  }
+  return '<div class="cbox' + (k === "city" ? " full" : "") + '">' + head + h + "</div>";
 }
 function bzRender() {
   var box = document.getElementById("bizBox"); if (!box) return;
   var keep = {}; box.querySelectorAll("input").forEach(function(i) { if (i.value) keep[i.id] = i.value; });
-  box.innerHTML = '<div class="charts-row" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">' + ["sales", "fleet", "crm"].map(bzCard).join("") + "</div>";
+  box.innerHTML = '<div class="charts-row" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">' + ["sales", "fleet", "crm", "city"].map(bzCard).join("") + "</div>";
   Object.keys(keep).forEach(function(id) { var e = document.getElementById(id); if (e) e.value = keep[id]; });
-  setTimeout(bzDraw, 30);
 }
-function bzDraw() {
-  var mk = function(id, cfg) { var c = document.getElementById(id); if (!c) return; if (charts[id]) charts[id].destroy(); charts[id] = new Chart(c, cfg); };
-  var base = { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } } };
-  if (BZ.sales.s === "ready") { var s = BZ.sales.data;
-    mk("bzc_sales", { type:"bar", data:{ labels:s.months.map(function(m) { return m.slice(5); }), datasets:[{ label:"مبيعات", data:s.trend, backgroundColor:"#1D9E75", borderRadius:4 }] }, options:base }); }
-  if (BZ.fleet.s === "ready") { var f = BZ.fleet.data;
-    mk("bzc_fleet", { type:"doughnut", data:{ labels:Object.keys(f.by), datasets:[{ data:Object.keys(f.by).map(function(x) { return f.by[x]; }), backgroundColor:["#EF9F27", "#378ADD", "#9AA7BD"], borderWidth:2 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:"bottom" } } } }); }
-  if (BZ.crm.s === "ready") { var c = BZ.crm.data;
-    mk("bzc_crm", { type:"bar", data:{ labels:c.top.map(function(x) { return x.n; }), datasets:[{ label:"زيارات", data:c.top.map(function(x) { return x.v; }), backgroundColor:"#378ADD", borderRadius:4 }] }, options:Object.assign({ indexAxis:"y" }, base) }); }
-}
-
 function rDash() {
   var mt = myT(), mgr = can("viewAllTasks");
   var tot = mt.length, dn = mt.filter(function(t) { return t.status === "done"; }).length;
@@ -2152,7 +2179,7 @@ function bkClean(v) {
 async function exportBackup() {
   var btn = document.getElementById("bk-btn"), msg = document.getElementById("bk-msg");
   btn.disabled = true; msg.textContent = "جاري التجميع..."; msg.className = "ok-l";
-  var out = { app: "financial-system", version: "v15.2", project: firebaseConfig.projectId, exportedAt: new Date().toISOString(), exportedBy: CU.username, data: {}, errors: {} };
+  var out = { app: "financial-system", version: "v15.3", project: firebaseConfig.projectId, exportedAt: new Date().toISOString(), exportedBy: CU.username, data: {}, errors: {} };
   var cols = ["users", "tasks", "plans", "config", "tracker"];
   try {
     for (var i = 0; i < cols.length; i++) {
