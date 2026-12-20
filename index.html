@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام الإدارة المالية v15.3</title>
+<title>نظام الإدارة المالية v15.4</title>
 <meta name="theme-color" content="#0B5E48">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -985,6 +985,12 @@ function bzBars(rows, color, fmtv, sub) {
       '<div style="background:#eef2f9;height:9px;border-radius:6px;margin-top:3px"><div style="height:9px;border-radius:6px;background:' + color + ';width:' + Math.max(2, Math.round(r.v / mx * 100)) + '%"></div></div>' + (sub ? '<div class="cm">' + sub(r) + '</div>' : '') + '</div>';
   }).join("");
 }
+function bzTop(rows, n) {
+  if (rows.length <= n) return rows;
+  var top = rows.slice(0, n), rest = rows.slice(n);
+  top.push({ n:"باقي (" + rest.length + ")", v:rest.reduce(function(s, r) { return s + r.v; }, 0), c:rest.reduce(function(s, r) { return s + (r.c || 0); }, 0) });
+  return top;
+}
 function bzSec(t) { return '<div style="font-weight:800;font-size:13px;color:#0B5E48;margin:12px 0 2px">' + t + '</div>'; }
 function bzCard(k) {
   var M = BZ_META[k], S = BZ[k], head = '<div class="ct" style="display:flex;justify-content:space-between;align-items:center"><span>' + M.ic + " " + M.t + '</span>' +
@@ -998,14 +1004,16 @@ function bzCard(k) {
   if (k === "sales") {
     h = '<div class="krow" style="margin-bottom:6px">' + kpi("g", "مبيعات الشهر", fmt(Math.round(d.total)), d.count + " فاتورة · متوسط " + fmt(Math.round(d.avg))) + kpi("r", "المرتجع", fmt(Math.round(d.rt)), d.rcount + " مردود · " + d.rpct.toFixed(1) + "%") + '</div>' +
       '<div class="cm" style="margin-bottom:4px">فواتير مقفولة: <b>' + d.closed + '</b> · مفتوحة: <b>' + d.open + '</b></div>' +
-      bzSec("حسب الموزع") + bzBars(d.dist, "#1D9E75", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }, function(r) { return r.c + " فاتورة"; }) +
-      bzSec("حسب الكنترول") + bzBars(d.ctrl, "#378ADD", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }, function(r) { return r.c + " فاتورة"; });
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 28px"><div>' +
+      bzSec("حسب الموزع") + bzBars(bzTop(d.dist, 6), "#1D9E75", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }, function(r) { return r.c + " فاتورة"; }) +
+      '</div><div>' + bzSec("حسب الكنترول") + bzBars(bzTop(d.ctrl, 6), "#378ADD", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }, function(r) { return r.c + " فاتورة"; }) + "</div></div>";
   } else if (k === "fleet") {
     h = '<div class="krow" style="margin-bottom:6px">' + kpi("b", "مصاريف الشهر", fmt(Math.round(d.total)), d.count + " بند") + kpi("a", "عدد العربيات", d.cars, "") + "</div>" + bzSec("حسب النوع") +
       bzBars(d.rows, "#EF9F27", function(r) { return fmt(Math.round(r.v)) + " · " + (d.total ? Math.round(r.v / d.total * 100) : 0) + "%"; }) + (d.typed ? "" : '<div class="cm">تقسيم وقود/صيانة محتاج صلاحية قراءة أنواع المصروفات.</div>');
   } else if (k === "crm") {
     h = '<div class="krow" style="margin-bottom:6px">' + kpi("g", "زيارات الشهر", fmt(d.count), "") + kpi("b", "نسبة تنفيذ الخطة", d.pct == null ? "—" : Math.round(d.pct) + "%", d.pct == null ? "مفيش خطة" : d.done + " من " + d.planned) + "</div>" + bzSec("الزيارات حسب المندوب") +
       bzBars(d.top.map(function(x) { return { n:x.n, v:x.v }; }), "#378ADD", function(r) { return fmt(r.v) + " زيارة"; });
+    
   } else {
     var pc = function(v, t) { return t ? Math.round(v / t * 100) : null; };
     h = '<div class="krow" style="margin-bottom:6px">' + kpi("g", "صافي المبيعات", fmt(Math.round(d.tv)), d.date ? "حتى " + d.date : "") + kpi("b", "الهدف", d.tt ? fmt(Math.round(d.tt)) : "—", "") + kpi(d.pct == null ? "a" : d.pct >= 100 ? "g" : d.pct >= 60 ? "a" : "r", "نسبة التحقيق", d.pct == null ? "—" : Math.round(d.pct) + "%", "") + "</div>" +
@@ -1014,12 +1022,13 @@ function bzCard(k) {
         return "<tr><td><b>" + esc(x.n) + "</b></td><td>" + fmt(Math.round(x.v)) + "</td><td>" + (x.t ? fmt(Math.round(x.t)) : "—") + '</td><td style="min-width:110px"><b style="color:' + col + '">' + (p == null ? "—" : p + "%") + '</b><div style="background:#eef2f9;height:7px;border-radius:5px;margin-top:3px"><div style="height:7px;border-radius:5px;background:' + col + ";width:" + Math.min(100, p || 0) + '%"></div></div></td></tr>';
       }).join("") + "</tbody></table></div>" : '<div class="cm">مفيش بيانات مبيعات مدن للشهر ده.</div>');
   }
-  return '<div class="cbox' + (k === "city" ? " full" : "") + '">' + head + h + "</div>";
+  return '<div class="cbox' + (k === "city" || k === "sales" ? " full" : "") + '">' + head + h + "</div>";
 }
 function bzRender() {
   var box = document.getElementById("bizBox"); if (!box) return;
   var keep = {}; box.querySelectorAll("input").forEach(function(i) { if (i.value) keep[i.id] = i.value; });
-  box.innerHTML = '<div class="charts-row" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">' + ["sales", "fleet", "crm", "city"].map(bzCard).join("") + "</div>";
+  box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch" class="bzgrid">' + ["sales", "fleet", "crm", "city"].map(bzCard).join("") + "</div>" +
+    '<style>.bzgrid .cbox{margin:0}.bzgrid .cbox.full{grid-column:1/-1}.bzgrid .krow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}@media(max-width:760px){.bzgrid{grid-template-columns:1fr!important}}</style>';
   Object.keys(keep).forEach(function(id) { var e = document.getElementById(id); if (e) e.value = keep[id]; });
 }
 function rDash() {
@@ -2179,7 +2188,7 @@ function bkClean(v) {
 async function exportBackup() {
   var btn = document.getElementById("bk-btn"), msg = document.getElementById("bk-msg");
   btn.disabled = true; msg.textContent = "جاري التجميع..."; msg.className = "ok-l";
-  var out = { app: "financial-system", version: "v15.3", project: firebaseConfig.projectId, exportedAt: new Date().toISOString(), exportedBy: CU.username, data: {}, errors: {} };
+  var out = { app: "financial-system", version: "v15.4", project: firebaseConfig.projectId, exportedAt: new Date().toISOString(), exportedBy: CU.username, data: {}, errors: {} };
   var cols = ["users", "tasks", "plans", "config", "tracker"];
   try {
     for (var i = 0; i < cols.length; i++) {
