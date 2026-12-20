@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام الإدارة المالية v15.1</title>
+<title>نظام الإدارة المالية v15.2</title>
 <meta name="theme-color" content="#0B5E48">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -865,6 +865,136 @@ function updateBadges() {
 // ═══════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════
+// ═══════════════════════════════════════
+// ملخص الأعمال: الفواتير + السيارات + الزيارات (قراءة بس من مشاريع Firebase التانية)
+// كل نظام بيتربط بحساب قراءة بتاعه مرة واحدة، والجلسة بتتحفظ على الجهاز بس (مفيش كلمات سر في الكود)
+// ═══════════════════════════════════════
+var BZ_CFG = {
+  sales: { apiKey:"AIzaSyCNL2YgbFeueqQDgcLornLIY5ipVj8AJ6E", authDomain:"salesinvoices-49e7f.firebaseapp.com", projectId:"salesinvoices-49e7f", storageBucket:"salesinvoices-49e7f.firebasestorage.app", messagingSenderId:"1097222700865", appId:"1:1097222700865:web:f4946f863b4ce3f2a1ebc0" },
+  fleet: { apiKey:"AIzaSyAlgja4VrazMhzarfXZ2-XipPK6k5vXc0I", authDomain:"fleetsystem-415e0.firebaseapp.com", projectId:"fleetsystem-415e0", storageBucket:"fleetsystem-415e0.firebasestorage.app", messagingSenderId:"903276791732", appId:"1:903276791732:web:f82755f9dd784ec0a494e1" },
+  crm:   { apiKey:"AIzaSyCDMxZQNYabfwoxCYnX7myuWfiLxcFHu8k", authDomain:"visits-system-306d3.firebaseapp.com", projectId:"visits-system-306d3", storageBucket:"visits-system-306d3.firebasestorage.app", messagingSenderId:"1076462425398", appId:"1:1076462425398:web:0f733369830624b236cf97" }
+};
+var BZ_META = {
+  sales: { t:"الفواتير والمردودات", ic:"🧾", who:"تطبيق الفواتير (سجلّ)" },
+  fleet: { t:"السيارات", ic:"🚗", who:"نظام السيارات" },
+  crm:   { t:"الزيارات", ic:"📋", who:"نظام الزيارات (CRM)" }
+};
+var BZ = { sales:{s:"idle"}, fleet:{s:"idle"}, crm:{s:"idle"} };   // s: idle | need | busy | ready | err
+function bzApp(k) { try { return firebase.app("bz_" + k); } catch (e) { return firebase.initializeApp(BZ_CFG[k], "bz_" + k); } }
+function bzIso(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); }
+function bzNum(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+function bzShort(n) { n = bzNum(n); return n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + " م" : n >= 1e4 ? Math.round(n / 1e3) + " ألف" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + " ألف" : String(Math.round(n)); }
+async function bzHash(u) { var b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(u).trim().toLowerCase())); return Array.from(new Uint8Array(b)).map(function(x) { return x.toString(16).padStart(2, "0"); }).join("").slice(0, 24); }
+async function bzUser(k) {
+  var auth = bzApp(k).auth();
+  return auth.currentUser || await new Promise(function(r) { var u = auth.onAuthStateChanged(function(x) { u(); r(x); }); });
+}
+async function bzLoad(k, force) {
+  if (BZ[k].s === "busy") return;
+  if (!force && BZ[k].s === "ready" && Date.now() - BZ[k].at < 10 * 60 * 1000) return;
+  BZ[k].s = "busy"; bzRender();
+  try {
+    var user = await bzUser(k);
+    if (!user) { BZ[k] = { s:"need" }; bzRender(); return; }
+    var fs = bzApp(k).firestore(), data;
+    var today = new Date(), mo = bzIso(today).slice(0, 7), from = mo + "-01";
+    if (k === "sales") {
+      var d6 = new Date(); d6.setDate(1); d6.setMonth(d6.getMonth() - 5);
+      var r = await Promise.all([fs.collection("invoices").where("date", ">=", bzIso(d6)).get(), fs.collection("returns").where("date", ">=", bzIso(d6)).get()]);
+      data = bzSales(r[0].docs.map(function(x) { return x.data(); }), r[1].docs.map(function(x) { return x.data(); }), mo);
+    } else if (k === "fleet") {
+      var r2 = await Promise.all([fs.collection("fleet_vehicles").get(), fs.collection("fleet_expenses").where("date", ">=", from).get(), fs.collection("fleet_expenseTypes").get().catch(function() { return null; })]);
+      data = bzFleet(r2[0].docs.map(function(x) { return x.data(); }), r2[1].docs.map(function(x) { return x.data(); }), r2[2] ? r2[2].docs.map(function(x) { return x.data(); }) : []);
+    } else {
+      var r3 = await Promise.all([fs.collection("visits").where("date", ">=", from).get(), fs.collection("plannedVisits").where("date", ">=", from).get().catch(function() { return { docs:[] }; }), fs.collection("reps").get().catch(function() { return { docs:[] }; })]);
+      data = bzCrm(r3[0].docs.map(function(x) { return x.data(); }), r3[1].docs.map(function(x) { return x.data(); }), r3[2].docs.map(function(x) { var o = x.data(); o.id = x.id; return o; }), bzIso(today));
+    }
+    BZ[k] = { s:"ready", data:data, at:Date.now() };
+  } catch (e) { console.warn("biz", k, e); BZ[k] = { s:"err", err:(e && e.code) || "خطأ" }; }
+  bzRender();
+}
+function bzSales(inv, ret, mo) {
+  var months = [], i;
+  for (i = 5; i >= 0; i--) { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(bzIso(d).slice(0, 7)); }
+  var sum = function(a, m) { return a.filter(function(r) { return String(r.date || "").slice(0, 7) === m; }).reduce(function(s, r) { return s + bzNum(r.total); }, 0); };
+  var mi = inv.filter(function(r) { return String(r.date || "").slice(0, 7) === mo; }), mr = ret.filter(function(r) { return String(r.date || "").slice(0, 7) === mo; });
+  var total = mi.reduce(function(s, r) { return s + bzNum(r.total); }, 0), rt = mr.reduce(function(s, r) { return s + bzNum(r.total); }, 0), g = {};
+  mi.forEach(function(r) { var c = String(r.city || "غير محدد").trim(); g[c] = (g[c] || 0) + bzNum(r.total); });
+  var cities = Object.keys(g).map(function(c) { return { n:c, v:g[c] }; }).sort(function(a, b) { return b.v - a.v; }).slice(0, 6);
+  return { total:total, count:mi.length, rt:rt, rpct:total ? rt / total * 100 : 0, months:months, trend:months.map(function(m) { return sum(inv, m); }), cities:cities };
+}
+function bzFleet(vs, exps, types) {
+  var tn = {}; types.forEach(function(t) { tn[t.id] = String(t.name || ""); });
+  var cat = function(e) { var n = tn[e.expenseTypeId] || e.typeName || ""; return /وقود|بنزين|سولار|بنزين/.test(n) ? "وقود" : /صيان|زيت|اصلاح|إصلاح|اطار|إطار|فرامل|قطع/.test(n) ? "صيانة" : "أخرى"; };
+  var by = { "وقود":0, "صيانة":0, "أخرى":0 };
+  exps.forEach(function(e) { by[cat(e)] += bzNum(e.amount); });
+  var total = exps.reduce(function(s, e) { return s + bzNum(e.amount); }, 0);
+  return { cars:vs.filter(function(v) { return !v.archived; }).length, total:total, by:by, count:exps.length, typed:types.length > 0 };
+}
+function bzCrm(visits, planned, reps, today) {
+  var nm = {}; reps.forEach(function(r) { nm[r.id] = r.name || r.id; });
+  var by = {}; visits.forEach(function(v) { by[v.repId] = (by[v.repId] || 0) + 1; });
+  var top = Object.keys(by).map(function(id) { return { n:nm[id] || id, v:by[id] }; }).sort(function(a, b) { return b.v - a.v; }).slice(0, 6);
+  var pl = planned.filter(function(p) { return p.date <= today; }), seen = {};
+  visits.forEach(function(v) { seen[v.repId + "|" + v.date + "|" + v.customerCode] = 1; });
+  var done = pl.filter(function(p) { return seen[p.repId + "|" + p.date + "|" + p.customerCode]; }).length;
+  return { count:visits.length, planned:pl.length, done:done, pct:pl.length ? done / pl.length * 100 : null, top:top };
+}
+async function bzLogin(k) {
+  var u = (document.getElementById("bz_u_" + k) || {}).value || "", p = (document.getElementById("bz_p_" + k) || {}).value || "";
+  if (!u.trim() || !p) { alert("اكتب اسم المستخدم وكلمة المرور"); return; }
+  BZ[k] = { s:"busy" }; bzRender();
+  try {
+    var app = bzApp(k), email;
+    if (k === "crm") email = u.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "") + "@ziedane-visits.local";
+    else {
+      var m = await app.firestore().collection(k === "sales" ? "usernames" : "fleet_usernames").doc(await bzHash(u)).get();
+      if (!m.exists) throw { code:"bad" };
+      email = m.data().email;
+    }
+    await app.auth().signInWithEmailAndPassword(email, p);
+    BZ[k] = { s:"idle" }; await bzLoad(k, true);
+  } catch (e) {
+    var c = (e && e.code) || "";
+    BZ[k] = { s:"need", err:(c === "bad" || c.indexOf("auth/") === 0) ? "بيانات الدخول غلط" : "تعذّر الربط (" + (c || "خطأ") + ")" };
+    bzRender();
+  }
+}
+async function bzUnlink(k) { try { await bzApp(k).auth().signOut(); } catch (e) {} BZ[k] = { s:"need" }; bzRender(); }
+function bzSlot() { return can("viewExec") || can("viewFinancial") ? '<div class="pg-h" style="margin-top:6px;font-size:15px">ملخص الأعمال (الشهر الحالي)</div><div id="bizBox"></div>' : ""; }
+function bzInit() { if (!document.getElementById("bizBox")) return; ["sales", "fleet", "crm"].forEach(function(k) { if (BZ[k].s === "idle") bzLoad(k, false); }); bzRender(); }
+function bzCard(k) {
+  var M = BZ[k] ? BZ_META[k] : null, S = BZ[k], head = '<div class="ct" style="display:flex;justify-content:space-between;align-items:center"><span>' + M.ic + " " + M.t + '</span>' +
+    (S.s === "ready" ? '<span><button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzLoad(\'' + k + '\',true)">🔄</button> <button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzUnlink(\'' + k + '\')">فك الربط</button></span>' : "") + "</div>";
+  if (S.s === "busy" || S.s === "idle") return '<div class="cbox">' + head + '<div class="cm">⏳ بحمّل…</div></div>';
+  if (S.s === "need") return '<div class="cbox">' + head + '<div class="cm" style="margin-bottom:8px">اربط حساب ' + M.who + ' (قراءة بس). بيتحفظ على الجهاز ده بس.</div>' + (S.err ? '<div class="cm" style="color:#A32D2D;margin-bottom:6px">' + esc(S.err) + "</div>" : "") +
+    '<input id="bz_u_' + k + '" placeholder="اسم المستخدم" autocomplete="off" style="width:100%;margin-bottom:6px"><input id="bz_p_' + k + '" type="password" placeholder="كلمة المرور" autocomplete="off" style="width:100%;margin-bottom:6px"><button class="btn-main" onclick="bzLogin(\'' + k + '\')">🔗 ربط</button></div>';
+  if (S.s === "err") return '<div class="cbox">' + head + '<div class="cm">تعذّر التحميل (' + esc(S.err) + '). ممكن الحساب مالوش صلاحية قراءة.</div><button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzLoad(\'' + k + '\',true)">إعادة المحاولة</button> <button class="btn-main" style="width:auto;padding:4px 10px;font-size:12px" onclick="bzUnlink(\'' + k + '\')">فك الربط</button></div>';
+  var d = S.data, kp = "";
+  if (k === "sales") kp = kpi("g", "مبيعات الشهر", bzShort(d.total), d.count + " فاتورة") + kpi("r", "المرتجع", bzShort(d.rt), d.rpct.toFixed(1) + "%");
+  if (k === "fleet") kp = kpi("b", "مصاريف الشهر", bzShort(d.total), d.count + " بند") + kpi("a", "عدد العربيات", d.cars, "");
+  if (k === "crm") kp = kpi("g", "زيارات الشهر", fmt(d.count), "") + kpi("b", "نسبة تنفيذ الخطة", d.pct == null ? "—" : Math.round(d.pct) + "%", d.pct == null ? "مفيش خطة" : d.done + " من " + d.planned);
+  return '<div class="cbox">' + head + '<div class="krow" style="margin-bottom:8px">' + kp + '</div><div style="position:relative;height:190px"><canvas id="bzc_' + k + '"></canvas></div>' +
+    (k === "fleet" && !d.typed ? '<div class="cm">تقسيم وقود/صيانة محتاج صلاحية قراءة أنواع المصروفات.</div>' : "") + "</div>";
+}
+function bzRender() {
+  var box = document.getElementById("bizBox"); if (!box) return;
+  var keep = {}; box.querySelectorAll("input").forEach(function(i) { if (i.value) keep[i.id] = i.value; });
+  box.innerHTML = '<div class="charts-row" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">' + ["sales", "fleet", "crm"].map(bzCard).join("") + "</div>";
+  Object.keys(keep).forEach(function(id) { var e = document.getElementById(id); if (e) e.value = keep[id]; });
+  setTimeout(bzDraw, 30);
+}
+function bzDraw() {
+  var mk = function(id, cfg) { var c = document.getElementById(id); if (!c) return; if (charts[id]) charts[id].destroy(); charts[id] = new Chart(c, cfg); };
+  var base = { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } } };
+  if (BZ.sales.s === "ready") { var s = BZ.sales.data;
+    mk("bzc_sales", { type:"bar", data:{ labels:s.months.map(function(m) { return m.slice(5); }), datasets:[{ label:"مبيعات", data:s.trend, backgroundColor:"#1D9E75", borderRadius:4 }] }, options:base }); }
+  if (BZ.fleet.s === "ready") { var f = BZ.fleet.data;
+    mk("bzc_fleet", { type:"doughnut", data:{ labels:Object.keys(f.by), datasets:[{ data:Object.keys(f.by).map(function(x) { return f.by[x]; }), backgroundColor:["#EF9F27", "#378ADD", "#9AA7BD"], borderWidth:2 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:"bottom" } } } }); }
+  if (BZ.crm.s === "ready") { var c = BZ.crm.data;
+    mk("bzc_crm", { type:"bar", data:{ labels:c.top.map(function(x) { return x.n; }), datasets:[{ label:"زيارات", data:c.top.map(function(x) { return x.v; }), backgroundColor:"#378ADD", borderRadius:4 }] }, options:Object.assign({ indexAxis:"y" }, base) }); }
+}
+
 function rDash() {
   var mt = myT(), mgr = can("viewAllTasks");
   var tot = mt.length, dn = mt.filter(function(t) { return t.status === "done"; }).length;
@@ -877,6 +1007,7 @@ function rDash() {
   if (can("viewFinancial") && FIN) {
     h += '<div class="krow">' + kpi("b","الرصيد الافتتاحي",fmt(FIN.opening),"جنيه") + kpi("a","الرصيد المتوقع",fmt(FIN.expected),"جنيه") + kpi("g","الإيرادات",fmt(FIN.revenue),"جنيه") + kpi("r","المصروفات",fmt(FIN.expenses),"جنيه") + '</div>';
   }
+  h += bzSlot();
   h += '<div class="charts-row">';
   h += '<div class="cbox"><div class="ct">حالات المهام</div><div style="position:relative;height:180px"><canvas id="dc1"></canvas></div></div>';
   h += '<div class="cbox"><div class="ct">الأولويات</div><div style="position:relative;height:180px"><canvas id="dc2"></canvas></div></div>';
@@ -905,6 +1036,7 @@ function rDash() {
     h += '</tbody></table></div>';
   }
   document.getElementById("s-dash").innerHTML = h;
+  bzInit();
   setTimeout(function() {
     var ph = mt.filter(function(t) { return t.pri==="high"; }).length;
     var pm = mt.filter(function(t) { return t.pri==="mid"; }).length;
@@ -2020,7 +2152,7 @@ function bkClean(v) {
 async function exportBackup() {
   var btn = document.getElementById("bk-btn"), msg = document.getElementById("bk-msg");
   btn.disabled = true; msg.textContent = "جاري التجميع..."; msg.className = "ok-l";
-  var out = { app: "financial-system", version: "v15", project: firebaseConfig.projectId, exportedAt: new Date().toISOString(), exportedBy: CU.username, data: {}, errors: {} };
+  var out = { app: "financial-system", version: "v15.2", project: firebaseConfig.projectId, exportedAt: new Date().toISOString(), exportedBy: CU.username, data: {}, errors: {} };
   var cols = ["users", "tasks", "plans", "config", "tracker"];
   try {
     for (var i = 0; i < cols.length; i++) {
