@@ -1,5 +1,5 @@
 rules_version = '2';
-// النظام المالي v15.1 — مشروع financial-dashboard-7621e
+// النظام المالي v15.6 — مشروع financial-dashboard-7621e
 // الدخول بـ Firebase Authentication. كل مستخدم له مستند users/{uid} فيه role وstatus وpermissions.
 // ترتيب النشر: 1) فعّل Email/Password في Authentication  2) انشر index.html  3) انشر القواعد دي  4) افتح التطبيق وأنشئ المدير الأول.
 service cloud.firestore {
@@ -51,8 +51,15 @@ service cloud.firestore {
 
     // المهام
     match /tasks/{id} {
-      allow read: if isActive();
-      allow create: if can('assignTasks') && request.resource.data.createdBy == me();
+      // مين يشوف كل المهام: صاحب viewAllTasks أو assignTasks. غيرهم يشوف مهامه بس (الاستعلام لازم يحتوي where assignee == اسمه)
+      allow read: if can('viewAllTasks') || can('assignTasks') || (isActive() && resource.data.get('assignee', '') == me());
+      // الإنشاء: الأدمن (للاستعادة من نسخة) أو صاحب assignTasks بحقول محدّدة وأحجام معقولة
+      allow create: if isAdmin()
+                    || (can('assignTasks') && request.resource.data.createdBy == me()
+                        && request.resource.data.keys().hasOnly(['assignee','assigneeName','assigneeRole','role','title','desc','due','pri','status','createdBy','createdByName','cr','createdAt','dailyTask'])
+                        && request.resource.data.keys().hasAll(['assignee','title','createdBy'])
+                        && request.resource.data.title is string && request.resource.data.title.size() <= 300
+                        && (!('desc' in request.resource.data) || (request.resource.data.desc is string && request.resource.data.desc.size() <= 2000)));
       allow update: if can('assignTasks')
                     || (resource.data.assignee == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
       allow delete: if can('deleteTask');
